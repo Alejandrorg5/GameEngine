@@ -215,8 +215,8 @@ void Editor::Configuration(Scene& scene) {
     if (ImGui::CollapsingHeader("Renderer", ImGuiTreeNodeFlags_DefaultOpen)) {
         int interval = 0; SDL_GL_GetSwapInterval(&interval); bool vsync = interval != 0;
         if (ImGui::Checkbox("VSync", &vsync) && !SDL_GL_SetSwapInterval(vsync ? 1 : 0)) LOG("VSync: %s", SDL_GetError());
-        ImGui::Checkbox("Depth test", &scene.depthTest); ImGui::Checkbox("Wireframe", &scene.wireframe);
-        ImGui::Checkbox("Grid", &scene.showGrid); ImGui::ColorEdit3("Background", &scene.background.x);
+        ImGui::Checkbox("Depth test", scene.GetDepthTest()); ImGui::Checkbox("Wireframe", scene.GetWireframe());
+        ImGui::Checkbox("Grid", scene.GetShowGrid()); ImGui::ColorEdit3("Background", &scene.background.x);
     }
     if (ImGui::CollapsingHeader("Window")) {
         auto* window = Engine::GetInstance().GetWindow().Handle();

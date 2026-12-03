@@ -23,9 +23,15 @@ public:
     GameObject* GetSelection() const { return selectedObject; }
     void Select(GameObject* object) { selectedObject = object; }
     GameObject& Root() { return root; }
-    bool showGrid = true, wireframe = false, depthTest = true;
-    glm::vec3 background{0.12f, 0.13f, 0.15f};
+
+    bool* GetShowGrid() { return &showGrid; }
+    bool* GetWireframe() { return &wireframe; }
+    bool* GetDepthTest() { return &depthTest; }
+    glm::vec3 background{ 0.12f, 0.13f, 0.15f };
 private:
+    bool showGrid = true;
+    bool wireframe = false;
+    bool depthTest = true;
     GameObject root;
     aiLogStream stream{};
     Grid sceneGrid;
