@@ -99,6 +99,7 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     }
     cube.GetComponent<TransformComponent>()->position.x = 500;
     Check(scene.Raycast({500,1,-5}, {0,0,1}, 10) == &cube, "exact picking");
+    Check(scene.candidates == 1, "octree rejects distant objects");
     Check(scene.Raycast({502,1,-5}, {0,0,1}, 10) == nullptr, "picking misses empty space");
     Check(cube.RemoveComponent<TextureComponent>(), "remove texture");
     Drop(texture);
@@ -162,6 +163,13 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     auto* selected = scene.GetSelection();
     Check(!scene.Load(saved) && scene.GetSelection() == selected, "invalid scene is transactional");
 
+    const auto* street = scene.Root().GetChildren().front().get();
+    const auto& children = street->GetChildren().front()->GetChildren();
+    auto* firstBlock = children.front()->GetComponent<MeshComponent>();
+    Check(firstBlock && firstBlock->mesh, "mesh directly editable on building");
+    auto* textureA = children.front()->GetComponent<TextureComponent>();
+    Check(textureA && textureA->texture && textureA->texture.use_count() > 1, "shared facade texture");
+
     scene.CreatePrimitive(Scene::Primitive::Cube);
     auto* first = scene.GetSelection();
     scene.CreatePrimitive(Scene::Primitive::Cube);
@@ -187,6 +195,21 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     Check(wrap == GL_CLAMP_TO_EDGE && filter == GL_NEAREST, "texture settings on GPU");
     texture.reset();
     Check(importer.Delete(id) && !fs::exists(output) && fs::exists(file), "delete managed copy only");
+
+    const auto house = importer.Import(fs::u8path(Scene::AssetPath("Assets/Models/BakerHouse.fbx")));
+    Check(!house.empty(), "model import");
+    ImportSettings settings;
+    settings.scale = 0.02f;
+    settings.axis = 2;
+    settings.ignoreCameras = settings.ignoreLights = false;
+    Check(importer.Apply(house, settings) && importer.Scan(true), "model rebuild");
+    Check(scene.ImportModel(house), "instantiate from Library");
+    auto* transform = scene.GetSelection()->GetComponent<TransformComponent>();
+    Check(transform->scale.x == settings.scale && transform->rotation.x == 90, "scale and axis conversion");
+    Check(scene.DeleteObject(scene.GetSelection()), "release model");
+    const auto meshId = importer.Find(house)->meshes.front().id;
+    Check(importer.Delete(house) && !fs::exists(scene.Library().Folder() / (house + ".model")) &&
+          !fs::exists(scene.Library().Folder() / (meshId + ".mesh")), "delete model and subresources");
 }
 
 int main(int argc, char** argv) try {

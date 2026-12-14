@@ -1,6 +1,6 @@
 foreach(archive IN LISTS CPACK_PACKAGE_FILES)
     file(SIZE "${archive}" archive_bytes)
-    if(archive_bytes GREATER 200000000)
+    if(archive_bytes GREATER_EQUAL 200000000)
         message(FATAL_ERROR "E2 ZIP exceeds 200 MB: ${archive_bytes} bytes")
     endif()
     execute_process(COMMAND "${CMAKE_COMMAND}" -E tar tf "${archive}"

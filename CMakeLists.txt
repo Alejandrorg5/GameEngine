@@ -78,14 +78,14 @@ if(BUILD_EDITOR)
     set(distribution_target GameEngine)
 endif()
 
-option(E1_CHECKS "Build the E1 graphics regression checks" OFF)
-if(E1_CHECKS)
+option(ENGINE_CHECKS "Build the graphics and editor regression checks" OFF)
+if(ENGINE_CHECKS)
     enable_testing()
-    add_executable(E1Checks Tests/E1Checks.cpp)
-    target_link_libraries(E1Checks PRIVATE AssetImport)
-    add_dependencies(E1Checks Library)
-    add_test(NAME E1Checks COMMAND E1Checks "${CMAKE_CURRENT_BINARY_DIR}/Testing")
-    set_tests_properties(E1Checks PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    add_executable(EngineChecks Tests/EngineChecks.cpp)
+    target_link_libraries(EngineChecks PRIVATE AssetImport)
+    add_dependencies(EngineChecks Library)
+    add_test(NAME EngineChecks COMMAND EngineChecks "${CMAKE_CURRENT_BINARY_DIR}/Testing")
+    set_tests_properties(EngineChecks PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 # Check the configuration of the binaries, even if CPack was invoked with -C Release.
@@ -103,17 +103,18 @@ install(TARGETS ${distribution_target}
         DIRECTORIES "$<TARGET_FILE_DIR:${distribution_target}>"
         PRE_EXCLUDE_REGEXES "api-ms-.*" "ext-ms-.*"
         POST_EXCLUDE_REGEXES ".*[Ww][Ii][Nn][Dd][Oo][Ww][Ss][/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\].*"
-    RUNTIME DESTINATION .
-    LIBRARY DESTINATION .)
-install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Library" DESTINATION .)
-install(FILES config.xml LICENCE.md DESTINATION .)
+    RUNTIME DESTINATION GameEngine
+    LIBRARY DESTINATION GameEngine)
+install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Library" DESTINATION GameEngine)
+install(FILES config.xml DESTINATION GameEngine)
+install(FILES LICENCE.md DESTINATION .)
 if(BUILD_EDITOR)
     install(FILES README.md DESTINATION .)
-    install(DIRECTORY Assets DESTINATION .)
+    install(DIRECTORY Assets DESTINATION GameEngine)
 endif()
 
 # Ship the release Visual C++ runtime locally: no installer or admin access required.
-set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION .)
+set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION GameEngine)
 set(CMAKE_INSTALL_DEBUG_LIBRARIES OFF)
 include(InstallRequiredSystemLibraries)
 if(MSVC AND NOT CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)

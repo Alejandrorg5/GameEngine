@@ -8,7 +8,7 @@
     "pugixml"
   ],
   "name": "game-engine",
-  "version-string": "1.0.0",
+  "version-string": "2.0.0",
   "features": {
     "editor": {
       "description": "Dear ImGui editor and transform gizmos",
