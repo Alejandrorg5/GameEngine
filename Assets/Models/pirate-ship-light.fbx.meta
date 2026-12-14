@@ -1,0 +1,12 @@
+<?xml version="1.0"?>
+<asset uid="5317726479053109217" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="10439235338987502435-1059715413217706058">
+	<output id="5317726479053109217" name="Models/pirate-ship-light.fbx" ext=".model" bytes="2288" />
+	<output id="5317726479053109217_m0" name="pirate-ship_body" ext=".mesh" bytes="1528536" />
+	<output id="5317726479053109217_m1" name="pirate-ship_capstan" ext=".mesh" bytes="76044" />
+	<output id="5317726479053109217_m2" name="pirate-ship_lantern_glass" ext=".mesh" bytes="5196" />
+	<output id="5317726479053109217_m3" name="pirate-ship_pennant_fore" ext=".mesh" bytes="20748" />
+	<output id="5317726479053109217_m4" name="pirate-ship_pennant_main" ext=".mesh" bytes="20748" />
+	<output id="5317726479053109217_m5" name="pirate-ship_pennant_mizzen" ext=".mesh" bytes="20748" />
+	<output id="5317726479053109217_m6" name="pirate-ship_rudder" ext=".mesh" bytes="24204" />
+	<output id="5317726479053109217_t0" name="pirate-ship-light.fbm/pirate-ship_body_basecolor.jpg" ext=".tex" bytes="4194324" />
+</asset>

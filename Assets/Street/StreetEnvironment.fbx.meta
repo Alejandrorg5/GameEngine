@@ -1,0 +1,34 @@
+<?xml version="1.0"?>
+<asset uid="12148955180676647614" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="9228903879008832949-10608083435095025484">
+	<output id="12148955180676647614" name="Street/StreetEnvironment.fbx" ext=".model" bytes="9250" />
+	<output id="12148955180676647614_m0" name="City_building_004" ext=".mesh" bytes="215580" />
+	<output id="12148955180676647614_m1" name="City_building_001" ext=".mesh" bytes="150348" />
+	<output id="12148955180676647614_m2" name="City_building_007" ext=".mesh" bytes="24636" />
+	<output id="12148955180676647614_m3" name="City_building_008" ext=".mesh" bytes="31116" />
+	<output id="12148955180676647614_m4" name="Line002" ext=".mesh" bytes="2604" />
+	<output id="12148955180676647614_m5" name="Plane001" ext=".mesh" bytes="3468" />
+	<output id="12148955180676647614_m6" name="City_building_010" ext=".mesh" bytes="180156" />
+	<output id="12148955180676647614_m7" name="City_building_011" ext=".mesh" bytes="24636" />
+	<output id="12148955180676647614_m8" name="City_building_013" ext=".mesh" bytes="151104" />
+	<output id="12148955180676647614_m9" name="City_building_014" ext=".mesh" bytes="238908" />
+	<output id="12148955180676647614_m10" name="City_building_016" ext=".mesh" bytes="180156" />
+	<output id="12148955180676647614_m11" name="City_building_017" ext=".mesh" bytes="180156" />
+	<output id="12148955180676647614_m12" name="City_building_022" ext=".mesh" bytes="305868" />
+	<output id="12148955180676647614_m13" name="City_building_023" ext=".mesh" bytes="24636" />
+	<output id="12148955180676647614_m14" name="City_building_024" ext=".mesh" bytes="31116" />
+	<output id="12148955180676647614_m15" name="City_building_026" ext=".mesh" bytes="296364" />
+	<output id="12148955180676647614_m16" name="City_building_028" ext=".mesh" bytes="298524" />
+	<output id="12148955180676647614_m17" name="Object010" ext=".mesh" bytes="77772" />
+	<output id="12148955180676647614_m18" name="City_building_030" ext=".mesh" bytes="298524" />
+	<output id="12148955180676647614_m19" name="City_building_031" ext=".mesh" bytes="298524" />
+	<output id="12148955180676647614_m20" name="City_building_032" ext=".mesh" bytes="215580" />
+	<output id="12148955180676647614_m21" name="City_building_033" ext=".mesh" bytes="287508" />
+	<output id="12148955180676647614_m22" name="City_building_034" ext=".mesh" bytes="229620" />
+	<output id="12148955180676647614_m23" name="City_building_035" ext=".mesh" bytes="298524" />
+	<output id="12148955180676647614_m24" name="City_building_036" ext=".mesh" bytes="151104" />
+	<output id="12148955180676647614_m25" name="City_building_037" ext=".mesh" bytes="163092" />
+	<output id="12148955180676647614_m26" name="City_building_038" ext=".mesh" bytes="266124" />
+	<output id="12148955180676647614_m27" name="City_building_039" ext=".mesh" bytes="298524" />
+	<output id="12148955180676647614_m28" name="City_building_040" ext=".mesh" bytes="298524" />
+	<output id="12148955180676647614_m29" name="City_building_041" ext=".mesh" bytes="150348" />
+</asset>

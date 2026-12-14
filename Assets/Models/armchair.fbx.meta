@@ -1,0 +1,5 @@
+<?xml version="1.0"?>
+<asset uid="12133713534605493685" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="12796867908002242856-12752486378997692800">
+	<output id="12133713534605493685" name="Models/armchair.fbx" ext=".model" bytes="498" />
+	<output id="12133713534605493685_m0" name="Plane.001" ext=".mesh" bytes="41228" />
+</asset>

@@ -1,0 +1,8 @@
+<?xml version="1.0"?>
+<asset uid="10451018996705460295" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="3566985093212642014-2574626746085421863">
+	<output id="10451018996705460295" name="Models/mimic-chest.fbx" ext=".model" bytes="947" />
+	<output id="10451018996705460295_m0" name="mimic-chest_body" ext=".mesh" bytes="646284" />
+	<output id="10451018996705460295_m1" name="mimic-chest_lid" ext=".mesh" bytes="1271388" />
+	<output id="10451018996705460295_t0" name="mimic-chest.fbm/mimic-chest_body_basecolor.jpg" ext=".tex" bytes="16777236" />
+	<output id="10451018996705460295_t1" name="mimic-chest.fbm/mimic-chest_lid_basecolor.jpg" ext=".tex" bytes="16777236" />
+</asset>
