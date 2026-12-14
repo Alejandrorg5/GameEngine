@@ -287,11 +287,16 @@ void Editor::Inspector(Scene& scene) {
 		TextureComponent* texComp = selectedObject->GetComponent<TextureComponent>();
 		if (texComp != nullptr) {
 			if (ImGui::CollapsingHeader("Texture", ImGuiTreeNodeFlags_DefaultOpen)) {
+                ImGui::ColorEdit3("Tint", &texComp->tint.x, ImGuiColorEditFlags_NoInputs);
+                ImGui::SameLine();
+                ImGui::Checkbox("Paving", &texComp->paving);
                 auto& texture = texComp->texture;
                 auto id = ResourcePicker(texture ? texture->id : "", false);
                 if (!id.empty()) {
                     texture = scene.Library().GetTexture(id);
                     texComp->SetChecker(false);
+                    texComp->tint = glm::vec3(1);
+                    texComp->paving = false;
                 }
                 if (texture) {
                     ImGui::TextDisabled("%d x %d   /   %ld references", texture->width, texture->height, texture.use_count());
@@ -647,6 +652,7 @@ void Editor::Notify(const std::string& text) {
 
 void Editor::Toolbar(Scene& scene) {
     if (ImGui::BeginMenu("Debug")) {
+        ImGui::MenuItem("Sun shadows", nullptr, &scene.shadows);
         ImGui::MenuItem("Editor frustum culling", nullptr, &scene.culling);
         ImGui::MenuItem("Cull from game camera", nullptr, &scene.useGameFrustum);
         ImGui::Separator();

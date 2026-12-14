@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<asset uid="12148955180676647614" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="9228903879008832949-10608083435095025484">
-	<output id="12148955180676647614" name="Street/StreetEnvironment.fbx" ext=".model" bytes="9250" />
+<asset uid="12148955180676647614" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="9228903879008832949-15161815072259693522">
+	<output id="12148955180676647614" name="Street/StreetEnvironment.fbx" ext=".model" bytes="7611" />
 	<output id="12148955180676647614_m0" name="City_building_004" ext=".mesh" bytes="215580" />
 	<output id="12148955180676647614_m1" name="City_building_001" ext=".mesh" bytes="150348" />
 	<output id="12148955180676647614_m2" name="City_building_007" ext=".mesh" bytes="24636" />

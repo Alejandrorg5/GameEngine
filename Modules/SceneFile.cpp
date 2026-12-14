@@ -23,6 +23,8 @@ void WriteObject(pugi::xml_node parent, GameObject& object, GameObject* selected
     }
     if (const auto* t = object.GetComponent<TextureComponent>()) {
         node.append_attribute("texture") = t->texture ? t->texture->id.c_str() : "";
+        WriteVector(node, "tint", t->tint);
+        node.append_attribute("paving") = t->paving;
         node.append_attribute("checker") = t->ShowsChecker();
     }
     if (const auto* c = object.GetComponent<CameraComponent>()) {
@@ -68,6 +70,8 @@ std::unique_ptr<GameObject> Scene::ReadObject(pugi::xml_node node, GameObject*& 
             t->texture = resources.GetTexture(attr.value());
             if (!t->texture) return {};
         }
+        t->tint = ReadVector(node, "tint", glm::vec3(1));
+        t->paving = node.attribute("paving").as_bool();
         t->SetChecker(node.attribute("checker").as_bool());
     }
     if (auto lens = node.child("camera")) {
@@ -103,6 +107,7 @@ void Scene::Serialize(pugi::xml_document& doc) {
     auto scene = doc.append_child("scene");
     scene.append_attribute("version") = 2;
     WriteVector(scene, "background", background);
+    scene.append_attribute("shadows") = shadows;
     scene.append_attribute("grid") = showGrid;
     scene.append_attribute("wireframe") = wireframe;
     scene.append_attribute("depth") = depthTest;
@@ -121,6 +126,7 @@ bool Scene::Restore(const pugi::xml_document& doc) {
     root.Replace(*next);
     selectedObject = selection == next.get() ? &root : selection;
     background = color;
+    shadows = scene.attribute("shadows").as_bool(true);
     showGrid = scene.attribute("grid").as_bool();
     wireframe = scene.attribute("wireframe").as_bool();
     depthTest = scene.attribute("depth").as_bool(true);

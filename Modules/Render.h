@@ -37,6 +37,8 @@ public:
 	bool CleanUp();
 	void BeginScene(const glm::mat4& view, const glm::mat4& projection);
 	void SetObject(const glm::mat4& model, GLuint texture, bool vertexColor = false);
+    void Shadows(const std::vector<class GameObject*>& casters, const glm::mat4& light);
+    void SetMaterial(const glm::vec3& color, bool paving);
     void DrawLines(const std::vector<glm::vec3>& points, const glm::vec3& color);
     GLuint GetCheckerTexture() const { return checkerTexture; }
 
@@ -61,6 +63,9 @@ public:
 
 private:
 	GLuint shaderProgram = 0;
+    GLint tintLocation = -1, pavingLocation = -1;
+    GLuint shadowMap = 0, shadowBuffer = 0;
+    GLint lightLocation = -1, shadowsLocation = -1;
     GLuint checkerTexture = 0;
     GLuint lineVAO = 0, lineVBO = 0;
 	GLint modelLocation = -1;

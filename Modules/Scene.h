@@ -43,6 +43,7 @@ public:
     bool* GetWireframe() { return &wireframe; }
     bool* GetDepthTest() { return &depthTest; }
     glm::vec3 background{0.20f, 0.29f, 0.40f};
+    bool shadows = true;
     bool showBoxes = false, showRay = false, showTree = false, showFrustum = false;
     bool culling = true, useGameFrustum = false;
     size_t drawn = 0, candidates = 0;

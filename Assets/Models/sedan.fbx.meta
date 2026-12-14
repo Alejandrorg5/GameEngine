@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<asset uid="7226073962803405428" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="16297275159866237403-1921143719891279585">
-	<output id="7226073962803405428" name="Models/sedan.fbx" ext=".model" bytes="1664" />
+<asset uid="7226073962803405428" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="16297275159866237403-9932315578503921067">
+	<output id="7226073962803405428" name="Models/sedan.fbx" ext=".model" bytes="1524" />
 	<output id="7226073962803405428_m0" name="Scene" ext=".mesh" bytes="35868" />
 	<output id="7226073962803405428_m1" name="Scene" ext=".mesh" bytes="76044" />
 	<output id="7226073962803405428_m2" name="Scene" ext=".mesh" bytes="35868" />

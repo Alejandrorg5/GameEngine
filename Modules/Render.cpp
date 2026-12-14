@@ -2,11 +2,15 @@
 #include "Window.h"
 #include "Render.h"
 #include "Log.h"
+#include "../Core/Components/MeshComponent.h"
+#include "../Core/GameObject.h"
 #include <glm/gtc/type_ptr.hpp>
 
 #ifndef M_PI
 #define M_PI 3.14159265358979323846
 #endif
+
+constexpr int shadowSize = 2048;
 
 Render::Render() : Module()
 {
@@ -46,6 +50,7 @@ GLuint CompileShader(GLenum type, const char* source) {
 bool Render::Awake() {
     const char* vertexSource = R"glsl(#version 330 core
 layout(location = 0) in vec3 position;
+layout(location = 1) in vec3 normal;
 layout(location = 2) in vec2 uv;
 layout(location = 3) in vec3 vertexColor;
 uniform mat4 model;
@@ -54,8 +59,12 @@ uniform mat4 projection;
 uniform bool useVertexColor;
 out vec2 texCoord;
 out vec3 color;
+out vec3 world;
+out vec3 surface;
 void main() {
-    gl_Position = projection * view * model * vec4(position, 1.0);
+    world = (model * vec4(position, 1.0)).xyz;
+    gl_Position = projection * view * vec4(world, 1.0);
+    surface = useVertexColor ? vec3(0,1,0) : normalize(transpose(inverse(mat3(model))) * normal);
     texCoord = uv;
     color = useVertexColor ? vertexColor : vec3(1.0);
 }
@@ -63,12 +72,45 @@ void main() {
     const char* fragmentSource = R"glsl(#version 330 core
 in vec2 texCoord;
 in vec3 color;
+in vec3 world;
+in vec3 surface;
+uniform vec3 tint;
+uniform bool paving;
+uniform sampler2DShadow depthMap;
+uniform mat4 lightMatrix;
+uniform bool shadows;
+uniform bool useVertexColor;
 uniform sampler2D diffuseTexture;
 uniform bool textured;
 out vec4 fragmentColor;
 void main() {
-    fragmentColor = textured ? texture(diffuseTexture, texCoord) * vec4(color, 1.0)
-                             : vec4(color, 1.0);
+    if (useVertexColor) {
+        fragmentColor = vec4(color, 1.0);
+        return;
+    }
+    vec3 base = tint;
+    if (textured) base *= texture(diffuseTexture, texCoord).rgb;
+    if (paving) {
+        vec2 tile = world.xz / vec2(1.4, 0.85);
+        tile.x += mod(floor(tile.y), 2.0) * 0.5;
+        float variation = fract(sin(dot(floor(tile), vec2(41.3, 73.7))) * 1729.0);
+        vec2 edge = min(fract(tile), 1.0 - fract(tile));
+        vec2 aa = max(fwidth(world.xz), vec2(0.001));
+        vec2 grout = smoothstep(vec2(0), aa, edge);
+        base *= (0.92 + 0.15 * variation) * (0.87 + 0.13 * min(grout.x, grout.y));
+    }
+    float light = max(dot(normalize(surface), normalize(vec3(0.45, 0.85, 0.35))), 0.0);
+    float sun = 1.0;
+    if (shadows) {
+        vec3 p = (lightMatrix * vec4(world,1)).xyz * 0.5 + 0.5;
+        if (all(greaterThan(p, vec3(0))) && all(lessThan(p, vec3(1)))) {
+            p.z -= max(0.0007, 0.0018 * (1.0 - light));
+            sun = texture(depthMap, p);
+        }
+    }
+    vec3 lit = base * (vec3(0.72,0.76,0.83) + vec3(0.46,0.40,0.32) * light * sun);
+    lit *= mix(vec3(0.78,0.82,0.9), vec3(1), sun);
+    fragmentColor = vec4(lit, 1.0);
 }
 )glsl";
     const GLuint vertex = CompileShader(GL_VERTEX_SHADER, vertexSource);
@@ -100,10 +142,29 @@ void main() {
     viewLocation = glGetUniformLocation(shaderProgram, "view");
     projectionLocation = glGetUniformLocation(shaderProgram, "projection");
     texturedLocation = glGetUniformLocation(shaderProgram, "textured");
+    tintLocation = glGetUniformLocation(shaderProgram, "tint");
+    pavingLocation = glGetUniformLocation(shaderProgram, "paving");
     vertexColorLocation = glGetUniformLocation(shaderProgram, "useVertexColor");
     glUseProgram(shaderProgram);
     glUniform1i(glGetUniformLocation(shaderProgram, "diffuseTexture"), 0);
+    lightLocation = glGetUniformLocation(shaderProgram, "lightMatrix");
+    shadowsLocation = glGetUniformLocation(shaderProgram, "shadows");
+    glUniform1i(glGetUniformLocation(shaderProgram, "depthMap"), 1);
     glUseProgram(0);
+    glGenTextures(1, &shadowMap);
+    glBindTexture(GL_TEXTURE_2D, shadowMap);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, shadowSize, shadowSize, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+    glGenFramebuffers(1, &shadowBuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowBuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowMap, 0);
+    glDrawBuffer(GL_NONE);
+    glReadBuffer(GL_NONE);
+    if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) return false;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
     unsigned char pixels[64 * 64 * 4];
     for (int y = 0; y < 64; ++y) {
         for (int x = 0; x < 64; ++x) {
@@ -131,6 +192,35 @@ void main() {
     return true;
 }
 
+void Render::Shadows(const std::vector<GameObject*>& casters, const glm::mat4& light) {
+    glUseProgram(shaderProgram);
+    glUniform1i(shadowsLocation, false);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, 0);
+    glActiveTexture(GL_TEXTURE0);
+    if (casters.empty()) return;
+
+    GLint target, viewport[4];
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &target);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glBindFramebuffer(GL_FRAMEBUFFER, shadowBuffer);
+    glViewport(0, 0, shadowSize, shadowSize);
+    glClear(GL_DEPTH_BUFFER_BIT);
+    glEnable(GL_DEPTH_TEST);
+    BeginScene(glm::mat4(1), light);
+    for (auto* object : casters) {
+        SetObject(object->GetGlobalMatrix(), 0, true);
+        object->GetComponent<MeshComponent>()->mesh->Draw();
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, target);
+    glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+    glUniformMatrix4fv(lightLocation, 1, GL_FALSE, glm::value_ptr(light));
+    glUniform1i(shadowsLocation, true);
+    glActiveTexture(GL_TEXTURE1);
+    glBindTexture(GL_TEXTURE_2D, shadowMap);
+    glActiveTexture(GL_TEXTURE0);
+}
+
 void Render::BeginScene(const glm::mat4& view, const glm::mat4& projection) {
     glUseProgram(shaderProgram);
     glUniformMatrix4fv(viewLocation, 1, GL_FALSE, glm::value_ptr(view));
@@ -140,9 +230,15 @@ void Render::BeginScene(const glm::mat4& view, const glm::mat4& projection) {
 void Render::SetObject(const glm::mat4& model, GLuint texture, bool vertexColor) {
     glUniformMatrix4fv(modelLocation, 1, GL_FALSE, glm::value_ptr(model));
     glUniform1i(texturedLocation, texture != 0);
+    SetMaterial(glm::vec3(1), false);
     glUniform1i(vertexColorLocation, vertexColor);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture);
+}
+
+void Render::SetMaterial(const glm::vec3& tint, bool paving) {
+    glUniform3fv(tintLocation, 1, glm::value_ptr(tint));
+    glUniform1i(pavingLocation, paving);
 }
 
 void Render::DrawLines(const std::vector<glm::vec3>& points, const glm::vec3& color) {
@@ -196,6 +292,8 @@ bool Render::CleanUp()
 	if (shaderProgram) glDeleteProgram(shaderProgram);
 	shaderProgram = 0;
     if (checkerTexture) glDeleteTextures(1, &checkerTexture);
+    if (shadowBuffer) glDeleteFramebuffers(1, &shadowBuffer);
+    if (shadowMap) glDeleteTextures(1, &shadowMap);
     if (lineVAO) glDeleteVertexArrays(1, &lineVAO);
     if (lineVBO) glDeleteBuffers(1, &lineVBO);
     checkerTexture = lineVAO = lineVBO = 0;

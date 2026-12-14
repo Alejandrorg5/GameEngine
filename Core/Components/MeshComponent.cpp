@@ -11,6 +11,7 @@ void MeshComponent::Render() {
     const glm::mat4 model = owner->GetGlobalMatrix();
     const GLuint textureID = texture ? (texture->ShowsChecker() ? renderer.GetCheckerTexture() : texture->Id()) : 0;
     renderer.SetObject(model, textureID);
+    if (texture && !texture->ShowsChecker()) renderer.SetMaterial(texture->tint, texture->paving);
     mesh->Draw();
 
     if (!showVertexNormals && !showFaceNormals) return;

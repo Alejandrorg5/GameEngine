@@ -233,6 +233,13 @@ bool Importer::Model(Asset& a, const fs::path& file) {
             if (scene->mCameras[i]->mName == node.mName) camera = scene->mCameras[i];
         for (unsigned i = 0; i < scene->mNumLights; ++i)
             if (scene->mLights[i]->mName == node.mName) light = true;
+        if (!node.mNumMeshes && !node.mNumChildren) {
+            const std::string label = node.mName.C_Str();
+            if (a.settings.ignoreCameras) for (unsigned i = 0; i < scene->mNumCameras; ++i)
+                if (label == std::string(scene->mCameras[i]->mName.C_Str()) + ".Target") return;
+            if (a.settings.ignoreLights) for (unsigned i = 0; i < scene->mNumLights; ++i)
+                if (label == std::string(scene->mLights[i]->mName.C_Str()) + ".Target") return;
+        }
         if (!node.mNumMeshes && !node.mNumChildren &&
             ((camera && a.settings.ignoreCameras) || (light && a.settings.ignoreLights))) return;
         auto object = parent.append_child("object");
@@ -253,14 +260,36 @@ bool Importer::Model(Asset& a, const fs::path& file) {
         for (unsigned i = 0; i < node.mNumMeshes; ++i) {
             const unsigned index = node.mMeshes[i];
             const auto& mesh = a.meshes[index];
-            auto child = object.append_child("object");
-            child.append_attribute("name") = mesh.name.c_str();
+            auto child = object;
+            if (node.mNumMeshes > 1) {
+                child = object.append_child("object");
+                child.append_attribute("name") = mesh.name.c_str();
+            }
+            if (a.path == "Street/StreetEnvironment.fbx") {
+                if (mesh.name == "Line002" || mesh.name == "Object010" || mesh.name == "Plane001") {
+                    child.append_attribute("paving") = true;
+                    const bool road = mesh.name == "Line002";
+                    const bool plaza = mesh.name == "Object010";
+                    child.attribute("name") = road ? "Avenue" : plaza ? "Plaza" : "Pavement";
+                    WriteVector(child, "tint", road ? glm::vec3(.39f,.42f,.45f) :
+                        plaza ? glm::vec3(.70f,.63f,.53f) : glm::vec3(.57f,.55f,.49f));
+                }
+            }
             child.append_attribute("mesh") = mesh.id.c_str();
             child.append_attribute("texture") = materials[scene->mMeshes[index]->mMaterialIndex].c_str();
         }
         for (unsigned i = 0; i < node.mNumChildren; ++i) self(self, *node.mChildren[i], object);
     };
     writeNode(writeNode, *scene->mRootNode, model);
+    if (a.path == "Street/StreetEnvironment.fbx") {
+        auto group = model.child("object").child("object");
+        group.attribute("name") = "City";
+        auto root = model.child("object");
+        if (group && root.attribute("name").as_string() == std::string("RootNode") && !group.next_sibling("object")) {
+            model.append_move(group);
+            model.remove_child(root);
+        }
+    }
     return Save(doc, library / (a.id + ".model"));
 }
 
@@ -346,7 +375,7 @@ bool Importer::Scan(bool rebuild) try {
         pugi::xml_document settings;
         Describe(settings.append_child("options"), a);
         settings.print(key);
-        key << "2:" << a.path;
+        key << "4:" << a.path;
         if (a.model) key << dependencies;
         const auto signature = Signature(file) + "-" + std::to_string(std::hash<std::string>{}(key.str()));
         if (!Convert(a, signature, rebuild)) {

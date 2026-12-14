@@ -71,13 +71,17 @@ void Scene::SetCamera(CameraComponent* camera) {
 void Scene::RenderScene(const glm::mat4& view, const glm::mat4& projection, float aspect, bool game) {
     glClearColor(background.r, background.g, background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    tree.Sync(root);
+    auto& renderer = Engine::GetInstance().GetRender();
+    const auto light = glm::ortho(-75.f,75.f,-75.f,75.f,1.f,220.f) *
+        glm::lookAt(glm::vec3(45,85,35), glm::vec3(0), glm::vec3(0,1,0));
+    if (shadows && !wireframe) renderer.Shadows(tree.Visible(light, true), light);
+    else renderer.Shadows({}, light);
     if (depthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
     glPolygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
-    auto& renderer = Engine::GetInstance().GetRender();
     renderer.BeginScene(view, projection);
     if (!game && showGrid) { renderer.SetObject(glm::mat4(1.0f), 0, true); sceneGrid.Draw(); }
 
-    tree.Sync(root);
     auto* camera = MainCamera();
     const bool fromCamera = camera && (game || useGameFrustum);
     const auto clip = fromCamera ? camera->Projection(aspect) * camera->View() : projection * view;
@@ -140,6 +144,8 @@ bool Scene::ApplyTexture(const std::string& id) {
         if (object.GetComponent<MeshComponent>() || object.GetComponent<TextureComponent>()) {
             auto* material = object.AddComponent<TextureComponent>();
             material->texture = texture;
+            material->tint = glm::vec3(1);
+            material->paving = false;
             material->SetChecker(false);
             applied = true;
         }

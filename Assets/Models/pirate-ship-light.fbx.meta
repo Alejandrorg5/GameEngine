@@ -1,6 +1,6 @@
 <?xml version="1.0"?>
-<asset uid="5317726479053109217" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="10439235338987502435-1059715413217706058">
-	<output id="5317726479053109217" name="Models/pirate-ship-light.fbx" ext=".model" bytes="2288" />
+<asset uid="5317726479053109217" scale="1" axis="0" ignoreCameras="true" ignoreLights="true" signature="10439235338987502435-15739941002524343988">
+	<output id="5317726479053109217" name="Models/pirate-ship-light.fbx" ext=".model" bytes="1975" />
 	<output id="5317726479053109217_m0" name="pirate-ship_body" ext=".mesh" bytes="1528536" />
 	<output id="5317726479053109217_m1" name="pirate-ship_capstan" ext=".mesh" bytes="76044" />
 	<output id="5317726479053109217_m2" name="pirate-ship_lantern_glass" ext=".mesh" bytes="5196" />
