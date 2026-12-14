@@ -1,4 +1,5 @@
 #include "Importer.h"
+#include "../Modules/Scene.h"
 #include "../Modules/Render.h"
 #include <assimp/Importer.hpp>
 #include <assimp/postprocess.h>
@@ -74,6 +75,12 @@ void Describe(pugi::xml_node n, const Asset& a) {
 }
 
 bool Save(const pugi::xml_document& doc, const fs::path& file) {
+    if (fs::exists(file)) {
+        const auto bytes = Read(file);
+        std::ostringstream stream;
+        doc.save(stream);
+        if (std::string(bytes.begin(), bytes.end()) == stream.str()) return true;
+    }
     auto tmp = file;
     tmp += ".tmp";
     if (!doc.save_file(tmp.c_str())) return false;
@@ -98,7 +105,7 @@ bool WritePixels(const fs::path& file, int w, int h, const unsigned char* pixels
     return out.good();
 }
 
-bool Texture(const fs::path& file, const void* data, unsigned size, const ImportSettings& settings) {
+bool DecodeTexture(const fs::path& file, const void* data, unsigned size, const ImportSettings& settings) {
     if (!size) return false;
     ILuint image;
     ilGenImages(1, &image);
@@ -185,7 +192,7 @@ bool Importer::Model(Asset& a, const fs::path& file) {
             uid = a.id + "_t" + std::to_string(i);
             const auto path = library / (uid + ".tex");
             if (image->mHeight == 0) {
-                if (!Texture(path, image->pcData, image->mWidth, {})) return false;
+                if (!DecodeTexture(path, image->pcData, image->mWidth, {})) return false;
             } else {
                 std::vector<aiTexel> pixels(image->pcData, image->pcData + image->mWidth * image->mHeight);
                 for (auto& pixel : pixels) std::swap(pixel.r, pixel.b);
@@ -284,7 +291,7 @@ bool Importer::Convert(Asset& a, const std::string& signature, bool force) {
         if (!Model(a, file)) return false;
     } else {
         const auto bytes = Read(file);
-        if (!Texture(library / (a.id + ".tex"), bytes.data(), static_cast<unsigned>(bytes.size()), a.settings)) return false;
+        if (!DecodeTexture(library / (a.id + ".tex"), bytes.data(), static_cast<unsigned>(bytes.size()), a.settings)) return false;
         a.textures.push_back({a.id, file.filename().u8string()});
     }
     doc.reset();
@@ -418,3 +425,15 @@ std::string Importer::Import(const fs::path& file) try {
         if (a.path == relative && (!a.meshes.empty() || !a.textures.empty())) return a.id;
     return {};
 } catch (const std::exception& e) { error = e.what(); return {}; }
+
+bool Importer::Drop(Scene& scene, const fs::path& file) {
+    if (scene.Mode() != Scene::State::Edit) {
+        error = "Stop the simulation before importing";
+        return false;
+    }
+    const auto id = Import(file);
+    const auto* asset = Find(id);
+    if (!asset) return false;
+    if (asset->model) return scene.ImportModel(id);
+    return !scene.GetSelection() || scene.ApplyTexture(id);
+}

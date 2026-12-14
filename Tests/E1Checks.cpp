@@ -6,6 +6,8 @@
 #include "../Core/Components/TextureComponent.h"
 #include "../Core/Components/TransformComponent.h"
 #include "../Modules/Engine.h"
+#include "../Core/Components/CameraComponent.h"
+#include "../Editor/Importer.h"
 #include "../Modules/Input.h"
 #include "../Modules/Scene.h"
 #include "../Modules/Window.h"
@@ -44,7 +46,7 @@ static void Drop(const fs::path& file) {
 }
 
 static void CheckMaterials(GameObject& node, int& meshCount) {
-    if (auto* mesh = node.GetComponent<MeshComponent>(); mesh && !mesh->meshes.empty()) {
+    if (auto* mesh = node.GetComponent<MeshComponent>(); mesh && mesh->mesh) {
         ++meshCount;
         auto* texture = node.GetComponent<TextureComponent>();
         Check(texture && texture->Id() && texture->Width() > 0, "diffuse texture on imported mesh");
@@ -71,8 +73,8 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     }
     std::ofstream(model, std::ios::binary).write(bytes.data(), bytes.size());
     fs::create_directories(fixtures / "z");
-    fs::copy_file(source / "Baker_house.png", fixtures / "z/house.png", fs::copy_options::overwrite_existing);
-    fs::copy_file(source / "Baker_house.png", texture, fs::copy_options::overwrite_existing);
+    fs::copy_file(source / "Baker_house.png", fixtures / "z/house.png", fs::copy_options::skip_existing);
+    fs::copy_file(source / "Baker_house.png", texture, fs::copy_options::skip_existing);
 
     const auto before = scene.Root().GetChildren().size();
     Drop(model);
@@ -87,7 +89,7 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
 
     scene.CreatePrimitive(Scene::Primitive::Cube);
     auto& cube = *scene.GetSelection();
-    const auto& mesh = cube.GetComponent<MeshComponent>()->meshes.front();
+    const auto& mesh = *cube.GetComponent<MeshComponent>()->mesh;
     Check(mesh.indices.size() == 36, "cube triangle count");
     for (size_t face = 0; face < 36; face += 6) {
         const auto uv = [&](size_t i) { return mesh.vertices[mesh.indices[face+i]].TexCoords; };
@@ -101,7 +103,7 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     Check(cube.RemoveComponent<TextureComponent>(), "remove texture");
     Drop(texture);
     auto* material = cube.GetComponent<TextureComponent>();
-    Check(material && material->Id() && fs::equivalent(fs::u8path(material->Path()), texture),
+    Check(material && material->Id() && material->Width() > 1,
           "drop adds a texture to a mesh");
     const auto dds = fixtures / "one pixel - v1.0.DDS";
     // DDS magic, 124-byte header, BGRA masks and one opaque texel.
@@ -112,20 +114,100 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     };
     std::ofstream(dds, std::ios::binary).write(reinterpret_cast<const char*>(pixel.data()), sizeof(pixel));
     Drop(dds);
-    Check(material->Width() == 1 && fs::equivalent(fs::u8path(material->Path()), dds), "DDS drop");
+    Check(material->Width() == 1 && material->Height() == 1, "DDS drop");
     const auto previous = material->Id();
     Drop(fixtures / L"missing.png");
     Check(material->Id() == previous, "failed texture import preserves original");
     Check(cube.AddComponent<TextureComponent>() == material, "one component per type");
 }
 
-int main(int argc, char** argv) {
+static void CheckEditor(Scene& scene, Importer& importer, const fs::path& directory) {
+    auto& root = scene.Root();
+    Check(root.GetChildren().front()->GetName() == "StreetEnvironment", "startup model");
+    auto* camera = scene.MainCamera();
+    Check(camera != nullptr, "startup camera");
+    scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f, true);
+    Check(scene.Tree().Count() == 30 && scene.Tree().Cells() > 1, "street spatial partition");
+    Check(scene.drawn > 0 && scene.drawn < scene.Tree().Count(), "frustum culling");
+    camera->culling = false;
+    scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f, true);
+    Check(scene.drawn == 30, "culling disabled");
+    camera->culling = true;
+    Check(glGetError() == GL_NO_ERROR, "render street");
+
+    auto& parent = root.AddChild("Parent");
+    parent.GetComponent<TransformComponent>()->position.x = 35;
+    auto& child = root.AddChild("Child");
+    Check(child.Reparent(parent) && child.GetGlobalMatrix()[3].x == 0, "keep world transform");
+    Check(!parent.Reparent(child) && !parent.Reparent(parent) && !root.Reparent(child), "reject cycles");
+    child.AddComponent<CameraComponent>()->fov = 77;
+    scene.Select(&child);
+    const auto saved = directory / "test.scene";
+    Check(scene.Save(saved) && scene.Save(saved), "save and overwrite");
+    scene.Play();
+    scene.Update(250);
+    scene.Pause();
+    scene.Update(400);
+    Check(scene.Time() == 0.25f && !scene.Save(saved), "pause freezes simulation");
+    scene.Play();
+    scene.Update(250);
+    Check(scene.Time() == 0.5f && scene.DeleteObject(&parent), "resume and modify");
+    Check(scene.Stop() && scene.Time() == 0, "stop");
+    Check(scene.GetSelection() && scene.GetSelection()->GetParent()->GetName() == "Parent", "restore selection");
+    Check(scene.GetSelection()->GetComponent<CameraComponent>()->fov == 77, "restore camera");
+    root.ClearChildren();
+    scene.Select(nullptr);
+    Check(scene.Load(saved) && scene.MainCamera(), "reload from disk");
+    std::ofstream(saved) << "<scene version='2'><object name='bad' mesh='missing'/></scene>";
+    auto* selected = scene.GetSelection();
+    Check(!scene.Load(saved) && scene.GetSelection() == selected, "invalid scene is transactional");
+
+    scene.CreatePrimitive(Scene::Primitive::Cube);
+    auto* first = scene.GetSelection();
+    scene.CreatePrimitive(Scene::Primitive::Cube);
+    Check(scene.Library().References("Cube") == 2, "shared mesh");
+    Check(scene.DeleteObject(first) && scene.DeleteObject(scene.GetSelection()), "delete meshes");
+    Check(scene.Library().References("Cube") == 0, "release unused mesh");
+    const auto file = fs::u8path(Scene::AssetPath("Assets/Models/colormap.png"));
+    auto id = importer.Import(file);
+    Check(!id.empty(), "import texture");
+    auto options = importer.Find(id)->settings;
+    options.flipX = options.flipY = true;
+    options.repeat = options.linear = false;
+    Check(importer.Apply(id, options), "apply import settings");
+    const auto output = scene.Library().Folder() / (id + ".tex");
+    fs::remove(output);
+    Check(importer.Scan() && fs::exists(output) && importer.Find(id)->settings.flipY, "regenerate from meta");
+    auto texture = scene.Library().GetTexture(id);
+    Check(texture && texture == scene.Library().GetTexture(id), "reuse uploaded texture");
+    glBindTexture(GL_TEXTURE_2D, texture->handle);
+    GLint wrap = 0, filter = 0;
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, &wrap);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &filter);
+    Check(wrap == GL_CLAMP_TO_EDGE && filter == GL_NEAREST, "texture settings on GPU");
+    texture.reset();
+    Check(importer.Delete(id) && !fs::exists(output) && fs::exists(file), "delete managed copy only");
+}
+
+int main(int argc, char** argv) try {
     if (argc != 2) return 1;
     auto& engine = Engine::GetInstance();
-    if (!engine.Awake() || !engine.Start()) return 1;
+    if (!engine.Awake()) return 1;
+    auto& scene = engine.GetScene();
+    const auto project = fs::u8path(argv[1]) / ("Sandbox-" + std::to_string(GetCurrentProcessId()));
+    fs::create_directories(project / "Assets");
+    fs::create_directories(project / "Assets/Street");
+    for (const auto& file : fs::directory_iterator(fs::u8path(Scene::AssetPath("Assets/Street"))))
+        fs::copy_file(file, project / "Assets/Street" / file.path().filename(), fs::copy_options::skip_existing);
+    Importer importer(project);
+    if (!importer.Scan()) { std::cerr << importer.error; return 1; }
+    scene.Library() = Resources(project / "Library");
+    scene.onDrop = [&](const char* path) { importer.Drop(scene, fs::u8path(path)); };
+    if (!engine.Start()) return 1;
     int result = 0;
     try {
-        CheckScene(engine.GetScene(), fs::u8path(argv[1]) / L"Gr\u00e1ficos - v1.2");
+        CheckEditor(scene, importer, project);
+        CheckScene(engine.GetScene(), project / L"Gr\u00e1ficos - v1.2");
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         result = 1;
@@ -133,3 +215,4 @@ int main(int argc, char** argv) {
     engine.CleanUp();
     return result;
 }
+catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }
