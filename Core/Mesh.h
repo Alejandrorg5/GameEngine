@@ -1,11 +1,14 @@
 #pragma once
 
 #include <vector>
+#include <string>
 #include <glad/glad.h>
 #include "../Modules/Render.h"
 
 class Mesh {
 public:
+    std::string id;
+    glm::vec3 low{}, high{};
     std::vector<Render::Vertex> vertices;
     std::vector<unsigned int> indices;
 

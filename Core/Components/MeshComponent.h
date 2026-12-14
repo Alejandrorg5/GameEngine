@@ -2,16 +2,15 @@
 
 #include "Component.h"
 #include "../Mesh.h"
-
-
+#include <memory>
 
 class MeshComponent : public Component {
 public:
-    std::vector<Mesh> meshes;
+    std::shared_ptr<Mesh> mesh;
     bool showVertexNormals = false;
     bool showFaceNormals = false;
     float normalLength = 0.25f;
 
     void Render();
-    void Update(float deltaTime) override;
+    bool Bounds(glm::vec3& low, glm::vec3& high) const;
 };

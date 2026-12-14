@@ -1,22 +1,16 @@
 #pragma once
 #include "Component.h"
-#include <glad/glad.h>
-#include <string>
+#include "../Resources.h"
 
 class TextureComponent final : public Component {
 public:
-    ~TextureComponent() override;
-    void SetTexture(GLuint id, const std::string& path = {});
-    GLuint Id() const { return textureID; }
-    const std::string& Path() const { return filePath; }
-    int Width() const { return width; }
-    int Height() const { return height; }
+    std::shared_ptr<Texture> texture;
+    unsigned Id() const { return texture ? texture->handle : 0; }
+    int Width() const { return texture ? texture->width : 0; }
+    int Height() const { return texture ? texture->height : 0; }
     bool ShowsChecker() const { return showChecker; }
     void SetChecker(bool enabled) { showChecker = enabled; }
 
 private:
-    GLuint textureID = 0;
-    std::string filePath;
-    int width = 0, height = 0;
     bool showChecker = false;
 };

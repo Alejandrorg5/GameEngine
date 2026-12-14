@@ -55,11 +55,8 @@ bool GameObject::GetWorldBounds(glm::vec3& low, glm::vec3& high) {
         else { low = glm::min(low, a); high = glm::max(high, b); }
     };
     if (auto* mesh = GetComponent<MeshComponent>()) {
-        const auto matrix = GetGlobalMatrix();
-        for (const auto& item : mesh->meshes) for (const auto& vertex : item.vertices) {
-            const glm::vec3 point(matrix * glm::vec4(vertex.Position, 1.0f));
-            include(point, point);
-        }
+        glm::vec3 a, b;
+        if (mesh->Bounds(a, b)) include(a, b);
     }
     for (const auto& child : children) {
         glm::vec3 a, b;
@@ -96,4 +93,31 @@ bool GameObject::SetGlobalMatrix(const glm::mat4& matrix) {
     if (error > 1e-4f * magnitude) return false;
     transform->position = position; transform->rotation = angles; transform->scale = scale;
     return true;
+}
+
+bool GameObject::Reparent(GameObject& newParent) {
+    if (!parent || parent == &newParent) return false;
+    for (auto* p = &newParent; p; p = p->parent)
+        if (p == this) return false;
+
+    const auto world = GetGlobalMatrix();
+    auto* previous = parent;
+    parent = &newParent;
+    if (!SetGlobalMatrix(world)) {
+        parent = previous;
+        return false;
+    }
+    auto& siblings = previous->children;
+    const auto it = std::find_if(siblings.begin(), siblings.end(), [&](const auto& p) { return p.get() == this; });
+    newParent.children.push_back(std::move(*it));
+    siblings.erase(it);
+    return true;
+}
+
+void GameObject::Replace(GameObject& other) {
+    name = std::move(other.name);
+    components = std::move(other.components);
+    children = std::move(other.children);
+    for (auto& component : components) component->owner = this;
+    for (auto& child : children) child->parent = this;
 }

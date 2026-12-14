@@ -9,6 +9,8 @@ Mesh& Mesh::operator=(Mesh&& other) noexcept {
         VAO = std::exchange(other.VAO, 0);
         VBO = std::exchange(other.VBO, 0);
         EBO = std::exchange(other.EBO, 0);
+        low = other.low;
+        high = other.high;
         vertices = std::move(other.vertices);
         indices = std::move(other.indices);
     }
@@ -26,6 +28,11 @@ void Mesh::CleanUp() {
 void Mesh::SetupMesh() {
     CleanUp();
     if (vertices.empty() || indices.empty()) return;
+    low = high = vertices.front().Position;
+    for (const auto& v : vertices) {
+        low = glm::min(low, v.Position);
+        high = glm::max(high, v.Position);
+    }
     glGenVertexArrays(1, &VAO);
     glGenBuffers(1, &VBO);
     glGenBuffers(1, &EBO);

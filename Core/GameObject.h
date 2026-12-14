@@ -21,6 +21,8 @@ public:
     GameObject& AddChild(std::string name);
     GameObject& AdoptChild(std::unique_ptr<GameObject> child);
     bool RemoveChild(GameObject& child);
+    bool Reparent(GameObject& newParent);
+    void Replace(GameObject& other);
     void ClearChildren() { children.clear(); }
 
     void Update(float dt);
