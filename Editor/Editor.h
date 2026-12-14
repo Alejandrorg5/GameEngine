@@ -2,6 +2,7 @@
 #include <SDL3/SDL.h>
 #include <glad/glad.h>
 #include <array>
+#include "Importer.h"
 #include "../Core/Camera.h"
 #include "../Modules/Module.h"
 
@@ -18,7 +19,20 @@ private:
     std::string layoutPath;
     Camera camera;
     void Hierarchy(GameObject& object, Scene& scene);
-    void Inspector(GameObject* selectedObject);
+    void Inspector(Scene& scene);
+    void Assets(Scene& scene);
+    void Toolbar(Scene& scene);
+    void Notify(const std::string& message);
+    void ResetView(Scene& scene);
+    std::string ResourcePicker(const std::string& id, bool meshes);
+    std::unique_ptr<Importer> importer;
+    ImportSettings options;
+    std::string assetId, message;
+    double messageUntil = 0;
+    bool showAssets = true, gameView = false, previousView = false;
+    GameObject* moveObject = nullptr;
+    GameObject* moveParent = nullptr;
+    Camera previousCamera;
     void Configuration(Scene& scene);
     void About();
     bool ResizeTarget(int width, int height);
