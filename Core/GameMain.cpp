@@ -9,7 +9,7 @@ class GameView final : public Module {
     Camera camera;
 public:
     bool Start() override {
-        camera.yaw = -135.0f;
+        camera.SetYaw(-135.0f);
         camera.Focus(&Engine::GetInstance().GetScene().Root(), true);
         return true;
     }
