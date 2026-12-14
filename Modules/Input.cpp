@@ -99,7 +99,7 @@ bool Input::PreUpdate()
                 keyboard[event.key.scancode] = KEY_UP;
             break;
         case SDL_EVENT_DROP_FILE:
-            Engine::GetInstance().GetScene().HandleDrop(event.drop.data);
+            if (auto& drop = Engine::GetInstance().GetScene().onDrop) drop(event.drop.data);
             break;
 
         case SDL_EVENT_QUIT:

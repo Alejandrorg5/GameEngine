@@ -1,4 +1,4 @@
-#include "Camera.h"
+#include "Components/CameraComponent.h"
 #include "../Modules/Engine.h"
 #include "../Modules/RunEngine.h"
 #include "../Modules/Scene.h"
@@ -6,12 +6,13 @@
 
 namespace {
 class GameView final : public Module {
-    Camera camera;
 public:
     bool Start() override {
-        camera.SetYaw(-135.0f);
-        camera.Focus(&Engine::GetInstance().GetScene().Root(), true);
-        return true;
+        auto& scene = Engine::GetInstance().GetScene();
+        const auto saved = scene.Library().Folder().parent_path() / "Project.scene";
+        if (std::filesystem::exists(saved) && !scene.Load(saved)) return false;
+        scene.Play();
+        return scene.MainCamera() != nullptr;
     }
     bool Update(float dt) override {
         auto& engine = Engine::GetInstance();
@@ -19,8 +20,10 @@ public:
         SDL_GetWindowSizeInPixels(engine.GetWindow().Handle(), &width, &height);
         if (width <= 0 || height <= 0) return true;
         glViewport(0, 0, width, height);
-        const auto projection = camera.Projection(static_cast<float>(width) / height);
-        engine.GetScene().RenderScene(camera.GetViewMatrix(), projection, dt);
+        auto* camera = engine.GetScene().MainCamera();
+        if (!camera) return false;
+        const float aspect = static_cast<float>(width) / height;
+        engine.GetScene().RenderScene(camera->View(), camera->Projection(aspect), aspect, true);
         SDL_GL_SwapWindow(engine.GetWindow().Handle());
         return true;
     }

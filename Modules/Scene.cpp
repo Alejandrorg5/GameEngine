@@ -4,16 +4,10 @@
 #include "../Core/Components/TransformComponent.h"
 #include "../Core/Components/MeshComponent.h"
 #include "../Core/Components/TextureComponent.h"
-#include "../Core/TextureLoader.h"
-#include <IL/il.h>
+#include "../Core/Components/CameraComponent.h"
 #include "Log.h"
-#include "../Core/ModelLoader.h"
-#include <functional>
-#include <cctype>
-#include <filesystem>
 
 Scene::Scene() { name = "scene"; }
-Scene::~Scene() = default;
 std::string Scene::AssetPath(const std::string& relative) {
     const std::filesystem::path base = std::filesystem::u8path(SDL_GetBasePath());
     for (const auto& directory : {base, (base / "..").lexically_normal(), std::filesystem::current_path()}) {
@@ -23,192 +17,146 @@ std::string Scene::AssetPath(const std::string& relative) {
     return (base / std::filesystem::u8path(relative)).u8string();
 }
 bool Scene::Awake() {
-    ilInit();
-    LOG("DevIL initialized: %s", ilGetString(IL_VERSION_NUM));
-    stream.callback = [](const char* message, char*) { LOG("Assimp: %s", message); };
-    aiAttachLogStream(&stream);
+    resources = Resources(std::filesystem::u8path(AssetPath("config.xml")).parent_path() / "Library");
     return true;
 }
+
 bool Scene::Start() {
     root.SetName("Scene");
-    if (!ImportModel(AssetPath("Assets/Models/BakerHouse.fbx"))) return false;
-    auto* transform = selectedObject->GetComponent<TransformComponent>();
-    // Convert the supplied Blender FBX presentation to the editor's Y-up, metre scale.
-    transform->rotation.x = 90.0f;
-    transform->scale = glm::vec3(0.01f);
-    glm::vec3 low, high;
-    if (selectedObject->GetWorldBounds(low, high)) transform->position.y -= low.y;
-    if (!ImportModel(AssetPath("Assets/Models/sedan.fbx"))) return false;
-    auto* car = selectedObject->GetComponent<TransformComponent>();
-    car->scale = glm::vec3(0.01f);
-    car->position.x = -5.0f;
-    if (selectedObject->GetWorldBounds(low, high)) car->position.y -= low.y;
-    if (!ImportModel(AssetPath("Assets/Models/armchair.fbx"))) return false;
-    auto* chair = selectedObject->GetComponent<TransformComponent>();
-    chair->scale = glm::vec3(0.01f);
-    chair->position.x = 5.0f;
-    if (selectedObject->GetWorldBounds(low, high)) chair->position.y -= low.y;
-    selectedObject = root.GetChildren().front().get();
+    pugi::xml_document catalog;
+    if (!catalog.load_file((resources.Folder() / "catalog.xml").c_str())) return false;
+    auto street = catalog.child("library").find_child_by_attribute("path", "Street/StreetEnvironment.fbx");
+    if (!street || !ImportModel(street.attribute("uid").value())) {
+        LOG("Cannot load StreetEnvironment from Library");
+        if (!onDrop) return false;
+    }
+    auto& camera = root.AddChild("Main Camera");
+    camera.AddComponent<CameraComponent>()->primary = true;
+    camera.SetGlobalMatrix(glm::inverse(glm::lookAt(glm::vec3(-7, 8, 24), glm::vec3(19, 3, -18), glm::vec3(0,1,0))));
+    selectedObject = nullptr;
     sceneGrid.Init(50, 1.0f);
     return true;
 }
-void Scene::RenderScene(const glm::mat4& view, const glm::mat4& projection, float dt, GameObject* highlight) {
+
+bool Scene::Update(float dt) {
+    if (state == State::Play) {
+        elapsed += dt / 1000.f;
+        root.Update(dt);
+    }
+    return true;
+}
+
+CameraComponent* Scene::MainCamera() {
+    CameraComponent* active = nullptr;
+    CameraComponent* first = nullptr;
+    const auto visit = [&](auto& self, GameObject& obj) -> void {
+        if (auto* c = obj.GetComponent<CameraComponent>()) {
+            if (!first) first = c;
+            if (c->primary) active = c;
+        }
+        for (const auto& child : obj.GetChildren()) self(self, *child);
+    };
+    visit(visit, root);
+    return active ? active : first;
+}
+
+void Scene::SetCamera(CameraComponent* camera) {
+    const auto visit = [&](auto& self, GameObject& obj) -> void {
+        if (auto* c = obj.GetComponent<CameraComponent>()) c->primary = c == camera;
+        for (const auto& child : obj.GetChildren()) self(self, *child);
+    };
+    visit(visit, root);
+}
+
+void Scene::RenderScene(const glm::mat4& view, const glm::mat4& projection, float aspect, bool game) {
     glClearColor(background.r, background.g, background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     if (depthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
     glPolygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
     auto& renderer = Engine::GetInstance().GetRender();
     renderer.BeginScene(view, projection);
-    if (showGrid) { renderer.SetObject(glm::mat4(1.0f), 0, true); sceneGrid.Draw(); }
-    root.Update(dt);
-    glm::vec3 low, high;
-    if (highlight && highlight != &root && highlight->GetWorldBounds(low, high)) {
-        glm::vec3 corners[8];
-        for (int i = 0; i < 8; ++i) corners[i] = {i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z};
+    if (!game && showGrid) { renderer.SetObject(glm::mat4(1.0f), 0, true); sceneGrid.Draw(); }
+
+    tree.Sync(root);
+    auto* camera = MainCamera();
+    const bool fromCamera = camera && (game || useGameFrustum);
+    const auto clip = fromCamera ? camera->Projection(aspect) * camera->View() : projection * view;
+    const auto visible = tree.Visible(clip, fromCamera ? camera->culling : culling);
+    drawn = visible.size();
+    for (auto* object : visible) object->GetComponent<MeshComponent>()->Render();
+
+    if (!game) {
         std::vector<glm::vec3> lines;
-        for (int i = 0; i < 8; ++i) for (int axis = 0; axis < 3; ++axis)
-            if (!(i & (1 << axis))) { lines.push_back(corners[i]); lines.push_back(corners[i | (1 << axis)]); }
-        renderer.DrawLines(lines, glm::vec3(1.0f, 0.65f, 0.1f));
+        if (showBoxes) {
+            tree.Lines(lines, false);
+            renderer.DrawLines(lines, {0.19f,0.93f,0.78f});
+            lines.clear();
+        }
+        if (showTree) {
+            tree.Lines(lines, true);
+            renderer.DrawLines(lines, {0.44f,0.58f,1});
+            lines.clear();
+        }
+        if (showFrustum && camera) {
+            Box{{-1,-1,-1},{1,1,1}}.Lines(lines);
+            const auto inverse = glm::inverse(camera->Projection(aspect) * camera->View());
+            for (auto& p : lines) {
+                const auto point = inverse * glm::vec4(p,1);
+                p = glm::vec3(point) / point.w;
+            }
+            renderer.DrawLines(lines, {1,0.46f,0.74f});
+            lines.clear();
+        }
+        glDisable(GL_DEPTH_TEST);
+        if (showRay) renderer.DrawLines(lastRay, {1,0.18f,0.24f});
+        Box bounds;
+        if (selectedObject && selectedObject != &root && selectedObject->GetWorldBounds(bounds.low, bounds.high)) {
+            bounds.Lines(lines);
+            renderer.DrawLines(lines, {1,0.68f,0.12f});
+        }
+        if (depthTest) glEnable(GL_DEPTH_TEST);
     }
     glPolygonMode(GL_FRONT_AND_BACK, GL_FILL);
     glBindTexture(GL_TEXTURE_2D, 0);
     glUseProgram(0);
 }
+
 bool Scene::CleanUp() {
-    LOG("Freeing scene");
+    onDrop = {};
     selectedObject = nullptr;
     root.ClearChildren();
     root.RemoveComponent<MeshComponent>();
     root.RemoveComponent<TextureComponent>();
     sceneGrid.CleanUp();
-    aiDetachAllLogStreams();
     return true;
 }
 
-bool Scene::ImportModel(const std::string& path) {
-    auto model = ModelLoader::LoadFBX(path);
-    if (!model) return false;
-    selectedObject = &root.AdoptChild(std::move(model));
-    return true;
-}
-
-void Scene::HandleDrop(const char* path) {
-    if (!path || !*path) return;
-    std::string extension = std::filesystem::u8path(path).extension().u8string();
-    std::transform(extension.begin(), extension.end(), extension.begin(),
-        [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    if (extension == ".fbx") {
-        ImportModel(path);
-        return;
-    }
-    if (extension != ".png" && extension != ".dds") {
-        LOG("Unsupported dropped file: %s", path);
-        return;
-    }
-    if (!selectedObject) {
-        LOG("Select an object before dropping a texture.");
-        return;
-    }
-    std::vector<GameObject*> targets;
-    std::function<void(GameObject&)> collect = [&](GameObject& object) {
-        auto* mesh = object.GetComponent<MeshComponent>();
-        auto* texture = object.GetComponent<TextureComponent>();
-        if ((texture && &object == selectedObject) || (mesh && !mesh->meshes.empty()))
-            targets.push_back(&object);
-        for (const auto& child : object.GetChildren()) collect(*child);
-    };
-    collect(*selectedObject);
-    if (targets.empty()) targets.push_back(selectedObject);
-    // Each component owns its texture. Prepare all replacements before changing the scene.
-    std::vector<GLuint> replacements;
-    for (size_t i = 0; i < targets.size(); ++i) {
-        const GLuint id = TextureLoader::LoadTexture(path);
-        if (!id) {
-            for (GLuint replacement : replacements) glDeleteTextures(1, &replacement);
-            return;
+bool Scene::ApplyTexture(const std::string& id) {
+    if (!selectedObject) return false;
+    auto texture = resources.GetTexture(id);
+    if (!texture) return false;
+    bool applied = false;
+    const auto visit = [&](auto& self, GameObject& object) -> void {
+        if (object.GetComponent<MeshComponent>() || object.GetComponent<TextureComponent>()) {
+            auto* material = object.AddComponent<TextureComponent>();
+            material->texture = texture;
+            material->SetChecker(false);
+            applied = true;
         }
-        replacements.push_back(id);
-    }
-    for (size_t i = 0; i < targets.size(); ++i) {
-        auto* texture = targets[i]->AddComponent<TextureComponent>();
-        texture->SetTexture(replacements[i], path);
-        texture->SetChecker(false);
-    }
-    LOG("Texture applied to %zu components: %s", targets.size(), path);
+        for (const auto& child : object.GetChildren()) self(self, *child);
+    };
+    visit(visit, *selectedObject);
+    if (!applied) selectedObject->AddComponent<TextureComponent>()->texture = texture;
+    return true;
 }
-
 
 void Scene::CreatePrimitive(Primitive type) {
-    Mesh mesh;
-    const auto triangle = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c,
-                              glm::vec2 uvA, glm::vec2 uvB, glm::vec2 uvC) {
-        const glm::vec3 normal = glm::normalize(glm::cross(b - a, c - a));
-        const auto start = static_cast<unsigned int>(mesh.vertices.size());
-        mesh.vertices.push_back({a, normal, uvA});
-        mesh.vertices.push_back({b, normal, uvB});
-        mesh.vertices.push_back({c, normal, uvC});
-        mesh.indices.insert(mesh.indices.end(), {start, start + 1, start + 2});
-    };
-    const auto quad = [&](glm::vec3 a, glm::vec3 b, glm::vec3 c, glm::vec3 d) {
-        triangle(a, b, c, {0,1}, {0,0}, {1,0});
-        triangle(a, c, d, {0,1}, {1,0}, {1,1});
-    };
-    const char* name = "Cube";
-    if (type == Primitive::Cube || type == Primitive::Pyramid) {
-        const glm::vec3 corners[] = {{-1,0,-1},{1,0,-1},{1,0,1},{-1,0,1},
-            {-1,2,-1},{1,2,-1},{1,2,1},{-1,2,1}};
-        if (type == Primitive::Cube) {
-            const unsigned int faces[][4] = {{0,1,5,4},{1,2,6,5},{2,3,7,6},{3,0,4,7},{4,5,6,7},{3,2,1,0}};
-            for (const auto& face : faces) {
-                quad(corners[face[0]], corners[face[3]], corners[face[2]], corners[face[1]]);
-            }
-        } else {
-            name = "Pyramid";
-            for (int i = 0; i < 4; ++i) triangle(corners[i], {0,2,0}, corners[(i+1)%4], {0,1}, {0.5f,0}, {1,1});
-            quad(corners[0], corners[1], corners[2], corners[3]);
-        }
-    } else if (type == Primitive::Sphere) {
-        name = "Sphere";
-        constexpr unsigned int rings = 16, segments = 24;
-        for (unsigned int y = 0; y <= rings; ++y) for (unsigned int x = 0; x <= segments; ++x) {
-            const float u = static_cast<float>(x)/segments, v = static_cast<float>(y)/rings;
-            const float angle = u * 6.2831853f, latitude = v * 3.14159265f;
-            const glm::vec3 normal(sin(latitude)*cos(angle), cos(latitude), sin(latitude)*sin(angle));
-            mesh.vertices.push_back({normal + glm::vec3(0,1,0), normal, {u,v}});
-        }
-        for (unsigned int y = 0; y < rings; ++y) for (unsigned int x = 0; x < segments; ++x) {
-            const unsigned int a = y*(segments+1)+x, b = a+segments+1;
-            if (y > 0) mesh.indices.insert(mesh.indices.end(), {a,a+1,b});
-            if (y+1 < rings) mesh.indices.insert(mesh.indices.end(), {a+1,b+1,b});
-        }
-    } else {
-        name = "Cylinder";
-        constexpr unsigned int segments = 24;
-        for (unsigned int i = 0; i < segments; ++i) {
-            const float a = i * 6.2831853f/segments, b = (i+1)*6.2831853f/segments;
-            const glm::vec3 p(cos(a),0,sin(a)), q(cos(b),0,sin(b)), up(0,2,0);
-            const float u0 = static_cast<float>(i) / segments, u1 = static_cast<float>(i+1) / segments;
-            triangle(p, p+up, q, {u0,1}, {u0,0}, {u1,1});
-            triangle(q, p+up, q+up, {u1,1}, {u0,0}, {u1,0});
-            const glm::vec2 capP = (glm::vec2(p.x,p.z) + 1.0f) * 0.5f;
-            const glm::vec2 capQ = (glm::vec2(q.x,q.z) + 1.0f) * 0.5f;
-            triangle({0,0,0}, p, q, {0.5f,0.5f}, capP, capQ);
-            triangle(up, q+up, p+up, {0.5f,0.5f}, capQ, capP);
-        }
-    }
-    mesh.SetupMesh();
-    auto& object = root.AddChild(name);
+    const char* labels[] = {"Cube","Sphere","Pyramid","Cylinder"};
+    const char* label = labels[static_cast<int>(type)];
+    auto& object = root.AddChild(label);
     object.AddComponent<TextureComponent>();
-    object.AddComponent<MeshComponent>()->meshes.push_back(std::move(mesh));
+    object.AddComponent<MeshComponent>()->mesh = resources.GetMesh(label);
     Select(&object);
-    LOG("Created primitive: %s", name);
-}
-
-
-GameObject* Scene::GetModelRoot(GameObject* object) {
-    if (!object || object == &root) return nullptr;
-    while (object->GetParent() && object->GetParent() != &root) object = object->GetParent();
-    return object;
 }
 
 bool Scene::DeleteObject(GameObject* object) {
@@ -225,32 +173,30 @@ GameObject* Scene::Raycast(const glm::vec3& origin, const glm::vec3& direction, 
     const glm::vec3 ray = glm::normalize(direction);
     GameObject* nearest = nullptr;
     float closest = maxDistance;
-    std::function<void(GameObject&)> visit = [&](GameObject& object) {
-        for (const auto& child : object.GetChildren()) visit(*child);
-        const auto* component = object.GetComponent<MeshComponent>();
-        if (!component || component->meshes.empty()) return;
-        const auto model = object.GetGlobalMatrix();
-        for (const auto& mesh : component->meshes) {
-            for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
-                // World-space triangles keep hit distances comparable across different object scales.
-                const glm::vec3 a(model * glm::vec4(mesh.vertices[mesh.indices[i]].Position, 1));
-                const glm::vec3 b(model * glm::vec4(mesh.vertices[mesh.indices[i + 1]].Position, 1));
-                const glm::vec3 c(model * glm::vec4(mesh.vertices[mesh.indices[i + 2]].Position, 1));
-                const glm::vec3 edge1 = b - a, edge2 = c - a;
-                const glm::vec3 p = glm::cross(ray, edge2);
-                const float determinant = glm::dot(edge1, p);
-                if (std::abs(determinant) < 1e-8f) continue;
-                const glm::vec3 offset = origin - a;
-                const float u = glm::dot(offset, p) / determinant;
-                if (u < 0 || u > 1) continue;
-                const glm::vec3 q = glm::cross(offset, edge1);
-                const float v = glm::dot(ray, q) / determinant;
-                if (v < 0 || u + v > 1) continue;
-                const float distance = glm::dot(edge2, q) / determinant;
-                if (distance >= 0 && distance < closest) { closest = distance; nearest = &object; }
-            }
+    tree.Sync(root);
+    const auto objects = tree.Candidates(origin, ray, maxDistance);
+    candidates = objects.size();
+    for (auto* object : objects) {
+        const auto model = object->GetGlobalMatrix();
+        const auto& mesh = *object->GetComponent<MeshComponent>()->mesh;
+        for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
+            const glm::vec3 a(model * glm::vec4(mesh.vertices[mesh.indices[i]].Position, 1));
+            const glm::vec3 b(model * glm::vec4(mesh.vertices[mesh.indices[i + 1]].Position, 1));
+            const glm::vec3 c(model * glm::vec4(mesh.vertices[mesh.indices[i + 2]].Position, 1));
+            const glm::vec3 edge1 = b - a, edge2 = c - a;
+            const glm::vec3 p = glm::cross(ray, edge2);
+            const float determinant = glm::dot(edge1, p);
+            if (std::abs(determinant) < 1e-8f) continue;
+            const glm::vec3 offset = origin - a;
+            const float u = glm::dot(offset, p) / determinant;
+            if (u < 0 || u > 1) continue;
+            const glm::vec3 q = glm::cross(offset, edge1);
+            const float v = glm::dot(ray, q) / determinant;
+            if (v < 0 || u + v > 1) continue;
+            const float distance = glm::dot(edge2, q) / determinant;
+            if (distance >= 0 && distance < closest) { closest = distance; nearest = object; }
         }
-    };
-    visit(root);
+    }
+    lastRay = {origin, origin + closest * ray};
     return nearest;
 }

@@ -1,7 +1,7 @@
 <!-- Config file for the engine -->
 <config>
   <engine>
-    <title>GameEngine 1.0</title>
+    <title>GameEngine 2.0</title>
     <targetFrameRate value="240"/>
   </engine>
 
@@ -10,7 +10,7 @@
   </render>
 
   <window>
-    <resolution width="1920" height="1080" scale="1"/>
+    <resolution width="1600" height="900" scale="1"/>
     <fullscreen value="false"/>
     <borderless value="false"/>
     <resizable value="true"/>
