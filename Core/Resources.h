@@ -20,6 +20,10 @@ public:
     std::shared_ptr<Mesh> GetMesh(const std::string& id);
     std::shared_ptr<Texture> GetTexture(const std::string& id);
     long References(const std::string& id) const;
+    struct Usage {
+        size_t meshes = 0, textures = 0, bytes = 0;
+    };
+    Usage Memory(const std::string& id = {}) const;
     void Reload(const std::string& asset);
 
     const auto& Folder() const { return library; }

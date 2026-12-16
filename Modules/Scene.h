@@ -19,13 +19,15 @@ public:
         const glm::mat4& view,
         const glm::mat4& projection,
         float aspect,
-        bool game = false);
+        bool game = false,
+        const CameraComponent* preview = nullptr);
 
     bool ImportModel(const std::string& id);
     bool ApplyTexture(const std::string& id);
     std::function<void(const char*)> onDrop;
 
     GameObject* Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance);
+    bool DuplicateSelection();
     bool DeleteObject(GameObject* object);
 
     enum class Primitive { Cube, Sphere, Pyramid, Cylinder };
@@ -63,9 +65,18 @@ public:
     bool culling = true, useGameFrustum = false;
     size_t drawn = 0, candidates = 0;
 
+    struct Statistics {
+        size_t triangles = 0, shadowDraws = 0;
+        std::array<size_t, 3> boxes{};
+    };
+    const Statistics& Stats() const { return stats; }
+    bool colorFrustum = false;
+
     const Octree& Tree() const { return tree; }
 
 private:
+    Statistics stats;
+    void DrawFrustumBoxes(const Frustum& frustum);
     void Serialize(pugi::xml_document& doc);
     bool Restore(const pugi::xml_document& doc);
     std::unique_ptr<GameObject> ReadObject(

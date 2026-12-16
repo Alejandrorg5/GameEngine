@@ -97,19 +97,31 @@ std::vector<GameObject*> Octree::Query(
     return matches;
 }
 
+Frustum::Frustum(const glm::mat4& clip) {
+    const auto row = glm::transpose(clip);
+    for (int i = 0; i < 3; ++i) {
+        planes[2 * i] = row[3] + row[i];
+        planes[2 * i + 1] = row[3] - row[i];
+    }
+}
+
+Frustum::Side Frustum::Classify(const Box& box) const {
+    Side side = Inside;
+    for (const auto& plane : planes) {
+        const glm::vec3 normal(plane);
+        const auto positive = glm::greaterThan(normal, glm::vec3(0));
+        const auto farCorner = glm::mix(box.low, box.high, positive);
+        if (glm::dot(normal, farCorner) + plane.w < 0) return Outside;
+        const auto nearCorner = glm::mix(box.high, box.low, positive);
+        if (glm::dot(normal, nearCorner) + plane.w < 0) side = Crossing;
+    }
+    return side;
+}
+
 std::vector<GameObject*> Octree::Visible(const glm::mat4& clip, bool cull) const {
     if (!cull) return Query([](const Box&) { return true; });
-    const auto row = glm::transpose(clip);
-    const glm::vec4 planes[] = {row[3] + row[0], row[3] - row[0], row[3] + row[1],
-        row[3] - row[1], row[3] + row[2], row[3] - row[2]};
-    return Query([&](const Box& box) {
-        for (const auto& plane : planes) {
-            const glm::vec3 n(plane);
-            const auto corner = glm::mix(box.low, box.high, glm::greaterThan(n, glm::vec3(0)));
-            if (glm::dot(n, corner) + plane.w < 0) return false;
-        }
-        return true;
-    });
+    const Frustum frustum(clip);
+    return Query([&](const Box& box) { return frustum.Classify(box) != Frustum::Outside; });
 }
 
 std::vector<GameObject*> Octree::Candidates(

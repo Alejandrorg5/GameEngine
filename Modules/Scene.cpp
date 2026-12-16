@@ -78,18 +78,36 @@ void Scene::SetCamera(CameraComponent* camera) {
     visit(visit, root);
 }
 
+void Scene::DrawFrustumBoxes(const Frustum& frustum) {
+    std::array<std::vector<glm::vec3>, 3> groups;
+    for (const auto& entry : tree.Entries()) {
+        const auto side = frustum.Classify(entry.box);
+        ++stats.boxes[side];
+        entry.box.Lines(groups[side]);
+    }
+    auto& renderer = Engine::GetInstance().GetRender();
+    renderer.DrawLines(groups[Frustum::Inside], {0.25f, 1, 0.53f});
+    renderer.DrawLines(groups[Frustum::Crossing], {1, 0.86f, 0.18f});
+    renderer.DrawLines(groups[Frustum::Outside], {1, 0.26f, 0.25f});
+}
+
 void Scene::RenderScene(
-    const glm::mat4& view, const glm::mat4& projection, float aspect, bool game) {
+    const glm::mat4& view, const glm::mat4& projection, float aspect, bool game,
+    const CameraComponent* preview) {
     glClearColor(background.r, background.g, background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-    tree.Sync(root);
     auto& renderer = Engine::GetInstance().GetRender();
-    const auto light = glm::ortho(-75.f, 75.f, -75.f, 75.f, 1.f, 220.f)
-                       * glm::lookAt(glm::vec3(45, 85, 35), glm::vec3(0), glm::vec3(0, 1, 0));
-    if (shadows && !wireframe)
-        renderer.Shadows(tree.Visible(light, true), light);
-    else
-        renderer.Shadows({}, light);
+    // En la miniatura reutilizamos el octree y las sombras de la vista principal.
+    if (!preview) {
+        tree.Sync(root);
+        const auto light = glm::ortho(-75.f, 75.f, -75.f, 75.f, 1.f, 220.f)
+                           * glm::lookAt(glm::vec3(45, 85, 35), glm::vec3(0), glm::vec3(0, 1, 0));
+        stats = {};
+        std::vector<GameObject*> casters;
+        if (shadows && !wireframe) casters = tree.Visible(light, true);
+        stats.shadowDraws = casters.size();
+        renderer.Shadows(casters, light);
+    }
     if (depthTest)
         glEnable(GL_DEPTH_TEST);
     else
@@ -101,19 +119,22 @@ void Scene::RenderScene(
         sceneGrid.Draw();
     }
 
-    auto* camera = MainCamera();
+    const auto* camera = preview ? preview : MainCamera();
     const bool fromCamera = camera && (game || useGameFrustum);
     const auto clip =
         fromCamera ? camera->Projection(aspect) * camera->View() : projection * view;
     const auto visible = tree.Visible(clip, fromCamera ? camera->culling : culling);
-    drawn = visible.size();
-    for (auto* object : visible)
-        object->GetComponent<MeshComponent>()->Render();
+    if (!preview) drawn = visible.size();
+    for (auto* object : visible) {
+        auto* component = object->GetComponent<MeshComponent>();
+        if (!preview) stats.triangles += component->mesh->indices.size() / 3;
+        component->Render();
+    }
 
     if (!game) {
         std::vector<glm::vec3> lines;
 
-        if (showBoxes) {
+        if (showBoxes && !(camera && colorFrustum)) {
             tree.Lines(lines, false);
             renderer.DrawLines(lines, {0.19f, 0.93f, 0.78f});
             lines.clear();
@@ -125,7 +146,7 @@ void Scene::RenderScene(
             lines.clear();
         }
 
-        if (showFrustum && camera) {
+        if (camera && (showFrustum || colorFrustum)) {
             Box{{-1, -1, -1}, {1, 1, 1}}.Lines(lines);
             const auto inverse = glm::inverse(camera->Projection(aspect) * camera->View());
             for (auto& p : lines) {
@@ -137,6 +158,8 @@ void Scene::RenderScene(
         }
 
         glDisable(GL_DEPTH_TEST);
+        if (camera && colorFrustum)
+            DrawFrustumBoxes(Frustum(camera->Projection(aspect) * camera->View()));
         if (showRay) renderer.DrawLines(lastRay, {1, 0.18f, 0.24f});
 
         Box bounds;

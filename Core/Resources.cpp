@@ -162,6 +162,33 @@ long Resources::References(const std::string& id) const {
     return 0;
 }
 
+Resources::Usage Resources::Memory(const std::string& id) const {
+    Usage usage;
+    for (const auto& [key, weak] : meshes) {
+        if (!id.empty() && id != key) continue;
+        if (auto mesh = weak.lock()) {
+            ++usage.meshes;
+            usage.bytes += mesh->vertices.size() * sizeof(Render::Vertex);
+            usage.bytes += mesh->indices.size() * sizeof(unsigned);
+        }
+    }
+    for (const auto& [key, weak] : textures) {
+        if (!id.empty() && id != key) continue;
+        if (auto texture = weak.lock()) {
+            ++usage.textures;
+            // Contamos cada nivel de la textura RGBA, incluido el último de 1 x 1.
+            int w = texture->width, h = texture->height;
+            while (w > 0 && h > 0) {
+                usage.bytes += size_t(w) * h * 4;
+                if (w == 1 && h == 1) break;
+                w = std::max(1, w / 2);
+                h = std::max(1, h / 2);
+            }
+        }
+    }
+    return usage;
+}
+
 void Resources::Reload(const std::string& asset) {
     for (auto& [id, weak] : meshes)
         if (id.rfind(asset + "_m", 0) == 0)

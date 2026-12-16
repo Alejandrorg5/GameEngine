@@ -106,6 +106,24 @@ bool Scene::ImportModel(const std::string& id) {
     return true;
 }
 
+bool Scene::DuplicateSelection() {
+    if (!selectedObject || !selectedObject->GetParent()) return false;
+    auto& parent = *selectedObject->GetParent();
+    pugi::xml_document doc;
+    WriteObject(doc, *selectedObject, nullptr);
+
+    // Conservamos la cámara activa aunque copiemos una rama con varias cámaras.
+    for (auto item : doc.select_nodes("//camera"))
+        item.node().attribute("primary") = false;
+
+    GameObject* ignored = nullptr;
+    auto copy = ReadObject(doc.child("object"), ignored);
+    if (!copy) return false;
+    copy->SetName(selectedObject->GetName() + " (copy)");
+    selectedObject = &parent.AdoptChild(std::move(copy));
+    return true;
+}
+
 void Scene::Serialize(pugi::xml_document& doc) {
     doc.reset();
     auto scene = doc.append_child("scene");

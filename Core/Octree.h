@@ -1,6 +1,7 @@
 #pragma once
 #include <glm/glm.hpp>
 #include <functional>
+#include <array>
 #include <vector>
 
 class GameObject;
@@ -11,6 +12,16 @@ struct Box {
     bool operator==(const Box& b) const { return low == b.low && high == b.high; }
 
     void Lines(std::vector<glm::vec3>& points) const;
+};
+
+class Frustum {
+public:
+    enum Side { Inside, Crossing, Outside };
+    explicit Frustum(const glm::mat4& clip);
+    Side Classify(const Box& box) const;
+
+private:
+    std::array<glm::vec4, 6> planes;
 };
 
 class Octree {
@@ -27,6 +38,7 @@ public:
     std::vector<GameObject*> Candidates(glm::vec3 origin, glm::vec3 ray, float distance) const;
     void Lines(std::vector<glm::vec3>& points, bool cells) const;
 
+    const auto& Entries() const { return entries; }
     size_t Count() const { return entries.size(); }
     size_t Cells() const { return nodes.size(); }
 

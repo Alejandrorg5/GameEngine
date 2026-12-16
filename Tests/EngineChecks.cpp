@@ -139,9 +139,21 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f, true);
     Check(scene.Tree().Count() == 30 && scene.Tree().Cells() > 1, "street spatial partition");
     Check(scene.drawn > 0 && scene.drawn < scene.Tree().Count(), "frustum culling");
+    const auto visible = scene.drawn;
+    const auto triangles = scene.Stats().triangles;
+    scene.colorFrustum = true;
+    scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f);
+    const auto& boxes = scene.Stats().boxes;
+    Check(boxes[0] + boxes[1] == visible && boxes[2] == 30 - visible, "frustum colors");
+    const Frustum clip(glm::mat4(1));
+    Check(clip.Classify({{-1, -1, -1}, {1, 1, 1}}) == Frustum::Inside, "box inside");
+    Check(clip.Classify({{0, 0, 0}, {2, 1, 1}}) == Frustum::Crossing, "box crossing");
+    Check(clip.Classify({{2, 0, 0}, {3, 1, 1}}) == Frustum::Outside, "box outside");
+    scene.colorFrustum = false;
     camera->culling = false;
     scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f, true);
-    Check(scene.drawn == 30, "culling disabled");
+    Check(scene.drawn == 30 && triangles && scene.Stats().triangles > triangles,
+        "culling disabled");
     camera->culling = true;
     Check(glGetError() == GL_NO_ERROR, "render street");
 
@@ -182,6 +194,26 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     auto* textureA = children.front()->GetComponent<TextureComponent>();
     Check(textureA && textureA->texture && textureA->texture.use_count() > 1,
         "shared facade texture");
+
+    scene.Select(children.front().get());
+    auto& nested = scene.GetSelection()->AddChild("Lens");
+    nested.AddComponent<CameraComponent>()->fov = 72;
+    const auto usage = scene.Library().Memory();
+    const auto refs = textureA->texture.use_count();
+    Check(scene.DuplicateSelection(), "duplicate building");
+    auto* copy = scene.GetSelection();
+    Check(copy != children.front().get() && copy->GetParent() == children.front()->GetParent(),
+        "copy has same parent");
+    Check(copy->GetChildren().back()->GetComponent<CameraComponent>()->fov == 72,
+        "duplicate nested components");
+    Check(copy->GetComponent<MeshComponent>()->mesh == firstBlock->mesh
+              && textureA->texture.use_count() == refs + 1
+              && usage.bytes > 0 && scene.Library().Memory().bytes == usage.bytes,
+        "duplicate shares GPU resources");
+    Check(scene.DeleteObject(copy) && textureA->texture.use_count() == refs,
+        "deleting copy releases references");
+    scene.Select(&root);
+    Check(!scene.DuplicateSelection(), "never duplicate root");
 
     scene.CreatePrimitive(Scene::Primitive::Cube);
     auto* first = scene.GetSelection();
