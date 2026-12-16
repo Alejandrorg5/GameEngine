@@ -79,7 +79,12 @@ set(distribution_target GameRuntime)
 if(BUILD_EDITOR)
     find_package(imgui CONFIG REQUIRED)
     find_package(imguizmo CONFIG REQUIRED)
-    add_executable(GameEngine Editor/main.cpp Editor/Editor.cpp Editor/Assets.cpp)
+    add_executable(GameEngine
+        Editor/main.cpp
+        Editor/Editor.cpp
+        Editor/Assets.cpp
+        Editor/Panels.cpp
+        Editor/CameraPreview.cpp)
     target_link_libraries(GameEngine PRIVATE
         AssetImport
         imgui::imgui

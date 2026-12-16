@@ -1,7 +1,10 @@
 #include "Editor.h"
 #include "../Modules/Scene.h"
+#include "../Core/Components/MeshComponent.h"
+#include "../Core/Components/TextureComponent.h"
 #include <imgui.h>
 #include <set>
+#include <algorithm>
 
 namespace {
 void Drag(const char* type, const std::string& id, const std::string& label) {
@@ -52,6 +55,60 @@ std::string Editor::ResourcePicker(const std::string& id, bool meshes) {
     return picked;
 }
 
+void Editor::UpdateSizes(const Asset& asset) {
+    const auto base = std::filesystem::u8path(Scene::AssetPath("config.xml")).parent_path();
+    const auto sizeKB = [](const std::filesystem::path& path) {
+        std::error_code error;
+        const auto size = std::filesystem::file_size(path, error);
+        return error ? -1.0 : size / 1024.0;
+    };
+    sourceKB = sizeKB(base / "Assets" / std::filesystem::u8path(asset.path));
+    const auto name = subresource.empty() ? asset.id : subresource;
+    const auto ext = subresource.empty() && asset.model ? ".model" : submesh ? ".mesh" : ".tex";
+    libraryKB = sizeKB(base / "Library" / (name + ext));
+}
+
+void Editor::SelectAsset(const Asset& asset, const std::string& id, bool mesh) {
+    assetId = asset.id;
+    options = asset.settings;
+    subresource = id;
+    submesh = mesh;
+    UpdateSizes(asset);
+}
+
+void Editor::ResourceDetails(Scene& scene, const std::string& id, bool mesh) {
+    auto& library = scene.Library();
+    ImGui::TextWrapped("UID %s", id.c_str());
+    ImGui::Text("%ld references    %.1f KiB on GPU (est.)", library.References(id),
+        library.Memory(id).bytes / 1024.0);
+    if (!mesh && library.References(id)) {
+        if (auto texture = library.GetTexture(id))
+            ImGui::Text("%d x %d pixels", texture->width, texture->height);
+    }
+    ImGui::SeparatorText("Used by");
+    int count = 0;
+    const auto visit = [&](auto& self, GameObject& object) -> void {
+        const auto* m = object.GetComponent<MeshComponent>();
+        const auto* t = object.GetComponent<TextureComponent>();
+        if (mesh ? m && m->mesh && m->mesh->id == id
+                 : t && t->texture && t->texture->id == id) {
+            ++count;
+            ImGui::PushID(&object);
+            if (ImGui::Selectable(object.GetName().c_str(), scene.GetSelection() == &object)) {
+                scene.Select(&object);
+                objectSearch[0] = 0;
+                revealSelection = true;
+                showInspector = showHierarchy = true;
+            }
+            ImGui::PopID();
+        }
+        for (const auto& child : object.GetChildren())
+            self(self, *child);
+    };
+    visit(visit, scene.Root());
+    if (!count) ImGui::TextDisabled("Unused in this scene");
+}
+
 void Editor::Assets(Scene& scene) {
     auto& library = scene.Library();
     const bool editing = scene.Mode() == Scene::State::Edit;
@@ -61,6 +118,7 @@ void Editor::Assets(Scene& scene) {
         if (ok)
             for (const auto& a : importer->assets)
                 library.Reload(a.id);
+        if (const auto* active = importer->Find(assetId)) UpdateSizes(*active);
         Notify(ok ? "Assets refreshed" : importer->error);
     }
     ImGui::SetItemTooltip("Scan Assets and load changed meshes and textures");
@@ -70,6 +128,7 @@ void Editor::Assets(Scene& scene) {
         if (ok)
             for (const auto& a : importer->assets)
                 library.Reload(a.id);
+        if (const auto* active = importer->Find(assetId)) UpdateSizes(*active);
         Notify(ok ? "Library rebuilt" : importer->error);
     }
     ImGui::EndDisabled();
@@ -77,14 +136,37 @@ void Editor::Assets(Scene& scene) {
     ImGui::TextDisabled("%zu files   /   Drop files from Explorer", importer->assets.size());
 
     const float width = ImGui::GetContentRegionAvail().x;
+    ImGui::SetNextItemWidth(width * .32f);
+    ImGui::InputTextWithHint("##assets", "Find file or mesh", assetSearch, sizeof(assetSearch));
+    ImGui::SameLine();
+    ImGui::SetNextItemWidth(width * .16f);
+    ImGui::Combo("##type", &assetType, "All types\0Models\0Textures\0Meshes\0");
+    const bool filtering = *assetSearch || assetType;
+    const auto matches = [&](const std::string& name) {
+        return !*assetSearch || SDL_strcasestr(name.c_str(), assetSearch);
+    };
+    bool found = false;
     if (ImGui::BeginChild("Browser", {width * .49f, 0}, ImGuiChildFlags_Borders,
             ImGuiWindowFlags_HorizontalScrollbar)) {
         const auto folder = [&](auto& self, const std::string& prefix) -> void {
             std::set<std::string> seen;
             for (const auto& a : importer->assets) {
                 if (a.path.rfind(prefix, 0) != 0) continue;
+                if (filtering) {
+                    const bool fileMatch = matches(a.path);
+                    const auto match = [&](const ResourceInfo& item) {
+                        return fileMatch || matches(item.name);
+                    };
+                    const bool model = (!assetType || assetType == 1) && a.model && fileMatch;
+                    const bool mesh = (!assetType || assetType == 3)
+                        && std::any_of(a.meshes.begin(), a.meshes.end(), match);
+                    const bool texture = (!assetType || assetType == 2)
+                        && std::any_of(a.textures.begin(), a.textures.end(), match);
+                    if (!model && !mesh && !texture) continue;
+                }
+                found = true;
                 const auto slash = a.path.find('/', prefix.size());
-                if (slash != std::string::npos) {
+                if (!filtering && slash != std::string::npos) {
                     const auto path = a.path.substr(0, slash + 1);
                     if (!seen.insert(path).second) continue;
                     const auto name = path.substr(prefix.size());
@@ -100,13 +182,14 @@ void Editor::Assets(Scene& scene) {
                 ImGui::PushID(a.id.c_str());
                 const auto file = a.path.substr(prefix.size());
                 auto flags = ImGuiTreeNodeFlags_OpenOnArrow | ImGuiTreeNodeFlags_SpanAvailWidth;
-                if (a.id == assetId) flags |= ImGuiTreeNodeFlags_Selected;
+                if (a.id == assetId && subresource.empty())
+                    flags |= ImGuiTreeNodeFlags_Selected;
+                if (filtering && a.model) ImGui::SetNextItemOpen(assetType != 1);
                 if (!a.model) flags |= ImGuiTreeNodeFlags_Leaf;
                 const bool open = ImGui::TreeNodeEx(
                     "file", flags, "%s   [%ld]", file.c_str(), References(library, a));
                 if (ImGui::IsItemClicked()) {
-                    assetId = a.id;
-                    options = a.settings;
+                    SelectAsset(a, "", false);
                     if (a.model && ImGui::IsMouseDoubleClicked(0)) {
                         if (scene.ImportModel(a.id))
                             revealSelection = true;
@@ -117,27 +200,31 @@ void Editor::Assets(Scene& scene) {
                 if (!a.model) Drag("TEXTURE", a.id, file);
                 if (open) {
                     if (a.model) {
-                        for (const auto& m : a.meshes) {
-                            ImGui::PushID(m.id.c_str());
-                            ImGui::Selectable((m.name + "   ["
-                                               + std::to_string(library.References(m.id)) + "]")
-                                    .c_str());
-                            Drag("MESH", m.id, m.name);
-                            ImGui::PopID();
-                        }
-                        for (const auto& t : a.textures) {
-                            ImGui::PushID(t.id.c_str());
-                            ImGui::Selectable(t.name.c_str());
-                            Drag("TEXTURE", t.id, t.name);
-                            ImGui::PopID();
-                        }
+                        const auto list = [&](const auto& items, bool mesh) {
+                            if (assetType && assetType != (mesh ? 3 : 2)) return;
+                            for (const auto& item : items) {
+                                if (!matches(a.path) && !matches(item.name)) continue;
+                                ImGui::PushID(item.id.c_str());
+                                const auto refs = std::to_string(library.References(item.id));
+                                const auto label = item.name + "   [" + refs + "]";
+                                if (ImGui::Selectable(label.c_str(), item.id == subresource))
+                                    SelectAsset(a, item.id, mesh);
+                                Drag(mesh ? "MESH" : "TEXTURE", item.id, item.name);
+                                ImGui::PopID();
+                            }
+                        };
+                        list(a.meshes, true);
+                        list(a.textures, false);
                     }
                     ImGui::TreePop();
                 }
                 ImGui::PopID();
             }
         };
+        ImGui::PushID(filtering ? "results" : "folders");
         folder(folder, "");
+        ImGui::PopID();
+        if (!found) ImGui::TextDisabled("No matching resources");
     }
     ImGui::EndChild();
     ImGui::SameLine();
@@ -149,8 +236,21 @@ void Editor::Assets(Scene& scene) {
             ImGui::TextWrapped("Choose a file to change import settings. Numbers in brackets "
                                "show live references.");
             ImGui::TextWrapped("Expand a model and drag a mesh or texture to the Inspector.");
+        } else if (!subresource.empty()) {
+            if (ImGui::Button("Back to file")) SelectAsset(*asset, "", false);
+            else {
+                ImGui::TextWrapped("%s", asset->path.c_str());
+                ImGui::Text("Source %.1f KiB    Library %.1f KiB", sourceKB, libraryKB);
+                ResourceDetails(scene, subresource, submesh);
+            }
         } else {
             ImGui::TextWrapped("%s", asset->path.c_str());
+            ImGui::Text("Source %.1f KiB    %s %.1f KiB", sourceKB,
+                asset->model ? "Model XML" : "Library", libraryKB);
+            if (!asset->model && ImGui::Button("Show usage"))
+                SelectAsset(*asset, asset->id, false);
+            if (asset->model)
+                ImGui::TextDisabled("Select a mesh or texture to see its usage.");
             ImGui::TextDisabled("UID %s", asset->id.c_str());
             const bool inUse = References(library, *asset) != 0;
             if (asset->model) {
@@ -191,6 +291,7 @@ void Editor::Assets(Scene& scene) {
             if (ImGui::Button("Apply and reimport")) {
                 if (importer->Apply(assetId, options)) {
                     library.Reload(assetId);
+                    if (auto* updated = importer->Find(assetId)) UpdateSizes(*updated);
                     Notify("Import settings saved");
                 } else
                     Notify(importer->error);

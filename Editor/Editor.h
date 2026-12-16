@@ -24,6 +24,17 @@ private:
 
     void Hierarchy(GameObject& object, Scene& scene);
     void Inspector(Scene& scene);
+    void SnapOptions();
+    void ResourceDetails(Scene& scene, const std::string& id, bool mesh);
+    char objectSearch[128]{}, assetSearch[128]{};
+    int assetType = 0;
+    std::string subresource;
+    bool submesh = false;
+    void SelectAsset(const Asset& asset, const std::string& id, bool mesh);
+    void UpdateSizes(const Asset& asset);
+    double sourceKB = 0, libraryKB = 0;
+    float steps[3] = {1.f, 15.f, 0.1f};
+    bool snap = false, duplicate = false;
     void Assets(Scene& scene);
     void Toolbar(Scene& scene);
     void Notify(const std::string& message);
@@ -38,9 +49,12 @@ private:
     GameObject* moveObject = nullptr;
     GameObject* moveParent = nullptr;
     Camera previousCamera;
+    bool showStatistics = false;
+    void Statistics(Scene& scene, float dt);
     void Configuration(Scene& scene);
     void About();
-    bool ResizeTarget(int width, int height);
+    void CameraPreview(Scene& scene, const class CameraComponent& lens,
+        float aspect, float x, float y);
     void DeleteDialog(Scene& scene);
 
     int gizmoOperation = 0;
@@ -50,8 +64,14 @@ private:
     GameObject* deleteRequest = nullptr;
     GameObject* deleteTarget = nullptr;
 
-    GLuint framebuffer = 0, colorTexture = 0, depthBuffer = 0;
-    int targetWidth = 0, targetHeight = 0;
+    struct Target {
+        GLuint framebuffer = 0, colorTexture = 0, depthBuffer = 0;
+        int targetWidth = 0, targetHeight = 0;
+        bool Resize(int width, int height);
+        void Release();
+    };
+    Target mainView, preview;
+    bool showPreview = true;
     bool showHierarchy = true, showInspector = true, showScene = true, showConsole = true;
     bool showConfiguration = false, showAbout = false;
     std::array<float, 120> fps{};
