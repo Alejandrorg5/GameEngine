@@ -1,5 +1,6 @@
 #pragma once
 #include "Module.h"
+#include "../Core/Environment.h"
 #include "../Core/GameObject.h"
 #include "../Core/Grid.h"
 #include "../Core/Resources.h"
@@ -59,6 +60,7 @@ public:
     bool* GetWireframe() { return &wireframe; }
     bool* GetDepthTest() { return &depthTest; }
 
+    Environment environment;
     glm::vec3 background{0.20f, 0.29f, 0.40f};
     bool shadows = true;
     bool showBoxes = false, showRay = false, showTree = false, showFrustum = false;

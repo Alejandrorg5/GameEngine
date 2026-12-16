@@ -150,6 +150,18 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     Check(clip.Classify({{0, 0, 0}, {2, 1, 1}}) == Frustum::Crossing, "box crossing");
     Check(clip.Classify({{2, 0, 0}, {3, 1, 1}}) == Frustum::Outside, "box outside");
     scene.colorFrustum = false;
+    scene.environment.fog = true;
+    for (float hour : {0.f, 6.f, 12.f, 18.f}) {
+        scene.environment.hour = hour;
+        scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f);
+        Check((scene.Stats().shadowDraws > 0) == (hour == 12), "daytime shadows");
+        const auto count = scene.drawn;
+        camera->culling = false;
+        scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f, true, camera);
+        Check(scene.drawn == count && glGetError() == GL_NO_ERROR, "camera preview");
+        camera->culling = true;
+    }
+    scene.environment = {};
     camera->culling = false;
     scene.RenderScene(camera->View(), camera->Projection(1.6f), 1.6f, true);
     Check(scene.drawn == 30 && triangles && scene.Stats().triangles > triangles,
@@ -165,23 +177,41 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
         "reject cycles");
     child.AddComponent<CameraComponent>()->fov = 77;
     scene.Select(&child);
+    scene.environment.hour = 23.875f;
+    scene.environment.speed = 1;
+    scene.environment.fog = true;
+    scene.environment.density = 0.02f;
     const auto saved = directory / "test.scene";
     Check(scene.Save(saved) && scene.Save(saved), "save and overwrite");
     scene.Play();
     scene.Update(250);
+    Check(scene.environment.hour == 0.125f, "midnight rollover");
     scene.Pause();
     scene.Update(400);
+    Check(scene.environment.hour == 0.125f, "pause freezes sky");
     Check(scene.Time() == 0.25f && !scene.Save(saved), "pause freezes simulation");
     scene.Play();
     scene.Update(250);
     Check(scene.Time() == 0.5f && scene.DeleteObject(&parent), "resume and modify");
     Check(scene.Stop() && scene.Time() == 0, "stop");
+    Check(scene.environment.hour == 23.875f, "stop restores time");
     Check(scene.GetSelection() && scene.GetSelection()->GetParent()->GetName() == "Parent",
         "restore selection");
     Check(scene.GetSelection()->GetComponent<CameraComponent>()->fov == 77, "restore camera");
     root.ClearChildren();
     scene.Select(nullptr);
+    scene.environment = {};
     Check(scene.Load(saved) && scene.MainCamera(), "reload from disk");
+    Check(scene.environment.hour == 23.875f && scene.environment.fog
+              && scene.environment.density == 0.02f, "restore environment");
+    pugi::xml_document old;
+    Check(old.load_file(saved.c_str()), "read saved scene");
+    old.child("scene").child("environment").attribute("hour") = 99;
+    Check(old.save_file(saved.c_str()) && !scene.Load(saved)
+              && scene.environment.hour == 23.875f, "reject invalid time");
+    old.child("scene").remove_child("environment");
+    Check(old.save_file(saved.c_str()) && scene.Load(saved) && !scene.environment.sky
+              && !scene.environment.cycle, "old scene with plain background");
     std::ofstream(saved) << "<scene version='2'><object name='bad' mesh='missing'/></scene>";
     auto* selected = scene.GetSelection();
     Check(!scene.Load(saved) && scene.GetSelection() == selected,

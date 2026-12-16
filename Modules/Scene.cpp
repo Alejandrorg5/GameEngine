@@ -49,6 +49,7 @@ bool Scene::Start() {
 bool Scene::Update(float dt) {
     if (state == State::Play) {
         elapsed += dt / 1000.f;
+        environment.Advance(dt / 1000.f);
         root.Update(dt);
     }
     return true;
@@ -97,17 +98,20 @@ void Scene::RenderScene(
     glClearColor(background.r, background.g, background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     auto& renderer = Engine::GetInstance().GetRender();
+    const auto sun = environment.Sun();
     // En la miniatura reutilizamos el octree y las sombras de la vista principal.
     if (!preview) {
         tree.Sync(root);
-        const auto light = glm::ortho(-75.f, 75.f, -75.f, 75.f, 1.f, 220.f)
-                           * glm::lookAt(glm::vec3(45, 85, 35), glm::vec3(0), glm::vec3(0, 1, 0));
+        const auto lightView = glm::lookAt(110.f * sun, glm::vec3(0), glm::vec3(0, 1, 0));
+        const auto light = glm::ortho(-75.f, 75.f, -75.f, 75.f, 1.f, 220.f) * lightView;
         stats = {};
         std::vector<GameObject*> casters;
-        if (shadows && !wireframe) casters = tree.Visible(light, true);
+        if (shadows && !wireframe && sun.y > .0001f && environment.intensity > 0)
+            casters = tree.Visible(light, true);
         stats.shadowDraws = casters.size();
         renderer.Shadows(casters, light);
     }
+    renderer.SetEnvironment(environment, view, projection);
     if (depthTest)
         glEnable(GL_DEPTH_TEST);
     else

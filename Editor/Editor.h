@@ -49,7 +49,8 @@ private:
     GameObject* moveObject = nullptr;
     GameObject* moveParent = nullptr;
     Camera previousCamera;
-    bool showStatistics = false;
+    bool showStatistics = false, showEnvironment = false;
+    void EnvironmentPanel(Scene& scene);
     void Statistics(Scene& scene, float dt);
     void Configuration(Scene& scene);
     void About();

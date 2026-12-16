@@ -33,6 +33,8 @@ public:
 
     // Liberamos los recursos mientras el contexto de OpenGL sigue activo.
     bool CleanUp();
+    void SetEnvironment(const struct Environment& settings,
+        const glm::mat4& view, const glm::mat4& projection);
     void BeginScene(const glm::mat4& view, const glm::mat4& projection);
     void SetObject(const glm::mat4& model, GLuint texture, bool vertexColor = false);
     void Shadows(const std::vector<class GameObject*>& casters, const glm::mat4& light);
@@ -64,7 +66,9 @@ public:
     SDL_Color background;
 
 private:
-    GLuint shaderProgram = 0;
+    static GLuint Program(const char* vertexSource, const char* fragmentSource);
+    bool CreateSky();
+    GLuint shaderProgram = 0, skyProgram = 0;
     GLint tintLocation = -1, pavingLocation = -1;
     GLuint shadowMap = 0, shadowBuffer = 0;
     GLint lightLocation = -1, shadowsLocation = -1;

@@ -29,6 +29,8 @@ find_package(pugixml CONFIG REQUIRED)
 
 add_library(EngineCore STATIC
     Core/Camera.cpp
+    Core/Environment.cpp
+    Modules/Sky.cpp
     Core/Components/CameraComponent.cpp
     Core/Grid.cpp
     Core/Mesh.cpp

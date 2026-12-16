@@ -128,6 +128,7 @@ void Scene::Serialize(pugi::xml_document& doc) {
     doc.reset();
     auto scene = doc.append_child("scene");
     scene.append_attribute("version") = 2;
+    environment.Save(scene);
     WriteVector(scene, "background", background);
     scene.append_attribute("shadows") = shadows;
     scene.append_attribute("grid") = showGrid;
@@ -143,10 +144,12 @@ bool Scene::Restore(const pugi::xml_document& doc) {
     GameObject* selection = nullptr;
     auto next = ReadObject(scene.child("object"), selection);
     const auto color = ReadVector(scene, "background", background);
-    if (!next || !Finite(color)) return false;
+    Environment settings;
+    if (!next || !Finite(color) || !settings.Load(scene)) return false;
     // Sustituimos la escena solo al tener listos todos los recursos.
     root.Replace(*next);
     selectedObject = selection == next.get() ? &root : selection;
+    environment = settings;
     background = color;
     shadows = scene.attribute("shadows").as_bool(true);
     showGrid = scene.attribute("grid").as_bool();

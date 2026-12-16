@@ -411,7 +411,10 @@ void Editor::Configuration(Scene& scene) {
         ImGui::Checkbox("Depth test", scene.GetDepthTest());
         ImGui::Checkbox("Wireframe", scene.GetWireframe());
         ImGui::Checkbox("Grid", scene.GetShowGrid());
-        ImGui::ColorEdit3("Background", &scene.background.x);
+        if (scene.environment.sky) {
+            if (ImGui::Button("Edit sky and lighting")) showEnvironment = true;
+        } else
+            ImGui::ColorEdit3("Background", &scene.background.x);
     }
 
     if (ImGui::CollapsingHeader("Window")) {
@@ -545,6 +548,7 @@ void Editor::Draw(Scene& scene, float dt) {
             ImGui::MenuItem("Hierarchy", nullptr, &showHierarchy);
             ImGui::MenuItem("Inspector", nullptr, &showInspector);
             ImGui::MenuItem("Console", nullptr, &showConsole);
+            ImGui::MenuItem("Environment", nullptr, &showEnvironment);
             ImGui::MenuItem("Camera preview", nullptr, &showPreview);
             ImGui::MenuItem("Rendering statistics", nullptr, &showStatistics);
             ImGui::MenuItem("Configuration", nullptr, &showConfiguration);
@@ -801,6 +805,7 @@ void Editor::Draw(Scene& scene, float dt) {
         ImGui::End();
     }
 
+    if (showEnvironment) EnvironmentPanel(scene);
     if (showStatistics) Statistics(scene, dt);
 
     if (showConfiguration) {

@@ -34,3 +34,58 @@ void Editor::Statistics(Scene& scene, float dt) {
     }
     ImGui::End();
 }
+
+void Editor::EnvironmentPanel(Scene& scene) {
+    auto& env = scene.environment;
+    ImGui::SetNextWindowSize({370, 535}, ImGuiCond_FirstUseEver);
+    if (ImGui::Begin("Environment", &showEnvironment)) {
+        ImGui::SeparatorText("Sky");
+        ImGui::Checkbox("Skybox", &env.sky);
+        if (env.sky) {
+            if (ImGui::Button("Clear")) {
+                env.hour = 10;
+                env.clouds = 0;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Cloudy")) {
+                env.hour = 13;
+                env.clouds = .95f;
+            }
+            ImGui::SameLine();
+            if (ImGui::Button("Sunset")) env.hour = 17.8f;
+            ImGui::SameLine();
+            if (ImGui::Button("Night")) env.hour = 22;
+            ImGui::SliderFloat("Clouds", &env.clouds, 0, 1, "%.2f",
+                ImGuiSliderFlags_AlwaysClamp);
+        } else
+            ImGui::ColorEdit3("Background", &scene.background.x);
+
+        ImGui::SeparatorText("Day and night");
+        const int minutes = int(env.hour * 60);
+        char clock[16];
+        SDL_snprintf(clock, sizeof(clock), "%02d:%02d", minutes / 60, minutes % 60);
+        ImGui::SliderFloat("Time", &env.hour, 0, 23.999f, clock,
+            ImGuiSliderFlags_NoInput | ImGuiSliderFlags_NoRoundToFormat);
+        ImGui::Checkbox("Advance during Play", &env.cycle);
+        ImGui::BeginDisabled(!env.cycle);
+        ImGui::SliderFloat("Speed", &env.speed, 0, 4, "%.2f h/s", ImGuiSliderFlags_AlwaysClamp);
+        ImGui::EndDisabled();
+        ImGui::SeparatorText("Sun");
+        ImGui::SliderFloat("Direction", &env.azimuth, -180, 180, "%.0f deg",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SliderFloat("Intensity", &env.intensity, 0, 3, "%.2f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::ColorEdit3("Light", &env.sunlight.x, ImGuiColorEditFlags_NoInputs);
+        ImGui::Checkbox("Sun shadows", &scene.shadows);
+        ImGui::SeparatorText("Atmosphere");
+        ImGui::Checkbox("Fog", &env.fog);
+        ImGui::BeginDisabled(!env.fog);
+        ImGui::SliderFloat("Start", &env.fogStart, 0, 500, "%.1f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::SliderFloat("Density", &env.density, 0, .1f, "%.4f",
+            ImGuiSliderFlags_AlwaysClamp);
+        ImGui::ColorEdit3("Fog color", &env.fogColor.x, ImGuiColorEditFlags_NoInputs);
+        ImGui::EndDisabled();
+    }
+    ImGui::End();
+}

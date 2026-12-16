@@ -45,6 +45,36 @@ GLuint CompileShader(GLenum type, const char* source) {
 }
 }
 
+GLuint Render::Program(const char* vertexSource, const char* fragmentSource) {
+    const GLuint vertex = CompileShader(GL_VERTEX_SHADER, vertexSource);
+    if (!vertex) return 0;
+    const GLuint fragment = CompileShader(GL_FRAGMENT_SHADER, fragmentSource);
+    if (!fragment) {
+        glDeleteShader(vertex);
+        return 0;
+    }
+    GLuint shaderProgram = glCreateProgram();
+    glAttachShader(shaderProgram, vertex);
+    glAttachShader(shaderProgram, fragment);
+    glLinkProgram(shaderProgram);
+    glDeleteShader(vertex);
+    glDeleteShader(fragment);
+    GLint success = GL_FALSE;
+    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
+    if (!success) {
+        GLint length = 0;
+        glGetProgramiv(shaderProgram, GL_INFO_LOG_LENGTH, &length);
+        std::string message(length > 0 ? length : 1, '\0');
+        glGetProgramInfoLog(
+            shaderProgram, static_cast<GLsizei>(message.size()), nullptr, &message[0]);
+        LOG("Shader link failed: %s", message.c_str());
+        glDeleteProgram(shaderProgram);
+        shaderProgram = 0;
+        return 0;
+    }
+    return shaderProgram;
+}
+
 bool Render::Awake() {
     const char* vertexSource = R"glsl(#version 330 core
 layout(location = 0) in vec3 position;
@@ -75,6 +105,13 @@ in vec3 color;
 in vec3 world;
 in vec3 surface;
 uniform vec3 tint;
+uniform vec3 eye;
+uniform vec3 sunDirection;
+uniform vec3 sunlight;
+uniform vec3 ambient;
+uniform vec3 fogColor;
+uniform float fogDensity;
+uniform float fogStart;
 uniform bool paving;
 uniform sampler2DShadow depthMap;
 uniform mat4 lightMatrix;
@@ -99,7 +136,7 @@ void main() {
         vec2 grout = smoothstep(vec2(0), aa, edge);
         base *= (0.92 + 0.15 * variation) * (0.87 + 0.13 * min(grout.x, grout.y));
     }
-    float light = max(dot(normalize(surface), normalize(vec3(0.45, 0.85, 0.35))), 0.0);
+    float light = max(dot(normalize(surface), sunDirection), 0.0);
     float sun = 1.0;
     if (shadows) {
         vec3 p = (lightMatrix * vec4(world,1)).xyz * 0.5 + 0.5;
@@ -108,37 +145,13 @@ void main() {
             sun = texture(depthMap, p);
         }
     }
-    vec3 lit = base * (vec3(0.72,0.76,0.83) + vec3(0.46,0.40,0.32) * light * sun);
-    lit *= mix(vec3(0.78,0.82,0.9), vec3(1), sun);
-    fragmentColor = vec4(lit, 1.0);
+    vec3 lit = base * (ambient + sunlight * light * sun);
+    float haze = max(distance(eye, world) - fogStart, 0.0) * fogDensity;
+    fragmentColor = vec4(mix(fogColor, lit, exp(-haze * haze)), 1.0);
 }
 )glsl";
-    const GLuint vertex = CompileShader(GL_VERTEX_SHADER, vertexSource);
-    if (!vertex) return false;
-    const GLuint fragment = CompileShader(GL_FRAGMENT_SHADER, fragmentSource);
-    if (!fragment) {
-        glDeleteShader(vertex);
-        return false;
-    }
-    shaderProgram = glCreateProgram();
-    glAttachShader(shaderProgram, vertex);
-    glAttachShader(shaderProgram, fragment);
-    glLinkProgram(shaderProgram);
-    glDeleteShader(vertex);
-    glDeleteShader(fragment);
-    GLint success = GL_FALSE;
-    glGetProgramiv(shaderProgram, GL_LINK_STATUS, &success);
-    if (!success) {
-        GLint length = 0;
-        glGetProgramiv(shaderProgram, GL_INFO_LOG_LENGTH, &length);
-        std::string message(length > 0 ? length : 1, '\0');
-        glGetProgramInfoLog(
-            shaderProgram, static_cast<GLsizei>(message.size()), nullptr, &message[0]);
-        LOG("Shader link failed: %s", message.c_str());
-        glDeleteProgram(shaderProgram);
-        shaderProgram = 0;
-        return false;
-    }
+    shaderProgram = Program(vertexSource, fragmentSource);
+    if (!shaderProgram || !CreateSky()) return false;
     modelLocation = glGetUniformLocation(shaderProgram, "model");
     viewLocation = glGetUniformLocation(shaderProgram, "view");
     projectionLocation = glGetUniformLocation(shaderProgram, "projection");
@@ -285,6 +298,8 @@ bool Render::PostUpdate() {
 bool Render::CleanUp() {
     LOG("Destroying SDL render");
     glUseProgram(0);
+    if (skyProgram) glDeleteProgram(skyProgram);
+    skyProgram = 0;
     if (shaderProgram) glDeleteProgram(shaderProgram);
     shaderProgram = 0;
     if (checkerTexture) glDeleteTextures(1, &checkerTexture);
