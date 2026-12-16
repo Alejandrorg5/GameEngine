@@ -25,11 +25,11 @@ private:
     void Hierarchy(GameObject& object, Scene& scene);
     void Inspector(Scene& scene);
     void SnapOptions();
-    void ResourceDetails(Scene& scene, const std::string& id, bool mesh);
+    void ResourceDetails(Scene& scene, const Asset& asset);
     char objectSearch[128]{}, assetSearch[128]{};
     int assetType = 0;
     std::string subresource;
-    bool submesh = false;
+    bool submesh = false, resetDetails = false;
     void SelectAsset(const Asset& asset, const std::string& id, bool mesh);
     void UpdateSizes(const Asset& asset);
     double sourceKB = 0, libraryKB = 0;

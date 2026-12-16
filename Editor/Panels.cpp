@@ -3,33 +3,48 @@
 #include <imgui.h>
 
 void Editor::Statistics(Scene& scene, float dt) {
-    ImGui::SetNextWindowSize({340, 460}, ImGuiCond_FirstUseEver);
+    const auto* screen = ImGui::GetMainViewport();
+    const auto pos = screen->WorkPos;
+    ImGui::SetNextWindowPos({pos.x + 16, pos.y + 40}, ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize({340, 510}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Rendering statistics", &showStatistics)) {
         const auto& stats = scene.Stats();
         const auto total = scene.Tree().Count();
-        const auto hidden = total - scene.drawn;
+        const auto hidden = total > scene.drawn ? total - scene.drawn : 0;
+        const auto label = [](const char* name) {
+            ImGui::TextUnformatted(name);
+            ImGui::SameLine(ImGui::GetFontSize() * 9);
+        };
         const float fraction = total ? float(hidden) / total : 0;
         ImGui::Text("%.0f FPS    %.2f ms", ImGui::GetIO().Framerate, dt);
         ImGui::SeparatorText("Main view");
-        ImGui::Text("Meshes drawn      %zu / %zu", scene.drawn, total);
-        ImGui::Text("Meshes culled     %zu  (%.1f%%)", hidden, fraction * 100);
+        label("Meshes drawn");
+        ImGui::Text("%zu / %zu", scene.drawn, total);
+        label("Meshes culled");
+        ImGui::Text("%zu  (%.1f%%)", hidden, fraction * 100);
         ImGui::ProgressBar(fraction, {-1, 0}, "Culled");
-        ImGui::Text("Triangles         %zu", stats.triangles);
-        ImGui::Text("Mesh draws        %zu", scene.drawn);
-        ImGui::Text("Shadow draws      %zu", stats.shadowDraws);
+        label("Triangles");
+        ImGui::Text("%zu", stats.triangles);
+        label("Mesh draws");
+        ImGui::Text("%zu", scene.drawn);
+        label("Shadow draws");
+        ImGui::Text("%zu", stats.shadowDraws);
         ImGui::SeparatorText("Spatial queries");
-        ImGui::Text("Octree cells      %zu", scene.Tree().Cells());
-        ImGui::Text("Last pick         %zu candidates", scene.candidates);
+        label("Octree cells");
+        ImGui::Text("%zu", scene.Tree().Cells());
+        label("Last pick");
+        ImGui::Text("%zu candidates", scene.candidates);
         if (scene.colorFrustum && !gameView && scene.MainCamera()) {
             ImGui::SeparatorText("Game camera bounds");
-            ImGui::TextColored({.25f, 1, .53f, 1}, "Inside       %zu", stats.boxes[0]);
-            ImGui::TextColored({1, .86f, .18f, 1}, "Intersecting %zu", stats.boxes[1]);
-            ImGui::TextColored({1, .36f, .35f, 1}, "Outside      %zu", stats.boxes[2]);
+            ImGui::TextColored({.25f, 1, .53f, 1}, "Inside  %zu", stats.boxes[0]);
+            ImGui::TextColored({1, .86f, .18f, 1}, "Intersecting  %zu", stats.boxes[1]);
+            ImGui::TextColored({1, .36f, .35f, 1}, "Outside  %zu", stats.boxes[2]);
         }
         const auto usage = scene.Library().Memory();
         ImGui::SeparatorText("Shared resources");
         ImGui::Text("%zu meshes    %zu textures", usage.meshes, usage.textures);
-        ImGui::Text("GPU estimate      %.2f MiB", usage.bytes / 1048576.0);
+        label("GPU estimate");
+        ImGui::Text("%.2f MiB", usage.bytes / 1048576.0);
         ImGui::SetItemTooltip("Vertex and index buffers, RGBA textures and mipmaps");
     }
     ImGui::End();
@@ -37,7 +52,11 @@ void Editor::Statistics(Scene& scene, float dt) {
 
 void Editor::EnvironmentPanel(Scene& scene) {
     auto& env = scene.environment;
-    ImGui::SetNextWindowSize({370, 535}, ImGuiCond_FirstUseEver);
+    const auto* screen = ImGui::GetMainViewport();
+    const auto pos = screen->WorkPos;
+    const float right = pos.x + screen->WorkSize.x - 16;
+    ImGui::SetNextWindowPos({right, pos.y + 40}, ImGuiCond_FirstUseEver, {1, 0});
+    ImGui::SetNextWindowSize({370, 640}, ImGuiCond_FirstUseEver);
     if (ImGui::Begin("Environment", &showEnvironment)) {
         ImGui::SeparatorText("Sky");
         ImGui::Checkbox("Skybox", &env.sky);

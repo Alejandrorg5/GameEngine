@@ -40,7 +40,7 @@ Al cambiar de padre conservamos la transformación mundial. Rechazamos ciclos, m
 
 - Selecciona **Main Camera** en Hierarchy. Ajusta el campo de visión vertical (**FOV**), los planos **Near / Far** y el descarte por frustum. **Align to editor view** copia la posición y orientación del visor. Si añades otra cámara, usa **Make active** para elegirla.
 - El botón **Editor view / Game view** cambia de cámara. **Play** guarda una copia en memoria y pasa a la cámara activa. **Pause** detiene el reloj y las actualizaciones de componentes. **Resume** continúa y **Stop** restaura la escena, la selección y la vista de edición.
-- La calle es estática. Para comprobar la restauración, pulsa **Play**, vuelve a la vista del editor, mueve o elimina un edificio y pulsa **Stop**. El reloj debe volver a cero y el edificio debe recuperar su estado original.
+- Para comprobar la restauración, pulsa **Play**, vuelve a la vista del editor, mueve o elimina un edificio y pulsa **Stop**. El reloj debe volver a cero y el edificio debe recuperar su estado original.
 - El guardado usa un solo archivo. Guarda antes de salir. Al abrir el editor volvemos a la calle inicial, así que para recuperar tu trabajo usa **Ctrl+O**. Si falta un recurso, la carga falla y la escena abierta se conserva.
 
 ## Assets y recursos compartidos
@@ -61,12 +61,52 @@ En **Debug**, activa **Bounding boxes** y **Octree** para ver las cajas de las m
 
 Para observar el descarte desde fuera, activa **Game camera frustum** y **Cull from game camera** en la vista del editor. Mueve la cámara de juego o cambia sus planos. Compara el número de mallas visibles de la barra superior con el total al desactivar **Frustum culling** en su componente. El contador corresponde a la vista principal. El mapa de sombras usa la vista de la luz.
 
+## Extras de la E2
+
+### Edición y recursos
+
+- En **Hierarchy**, busca por nombre. Conservamos visibles los padres para localizar el objeto.
+  En **Assets** puedes buscar un archivo o una malla y filtrar por tipo.
+- Con **Ctrl+D** o **Duplicate** en el menú contextual copiamos el objeto y sus hijos en la
+  misma posición. Mueve la copia para separarla del original. Ambos comparten los recursos.
+- Activa **Snap** o mantén **Ctrl** al arrastrar el manipulador. El desplegable permite elegir
+  pasos distintos para mover, rotar y escalar.
+- En **Assets**, selecciona una malla dentro de un modelo o pulsa **Show usage** en una textura.
+  Mostramos el UID, los tamaños, la memoria estimada y las referencias. Pulsa sobre un nombre
+  de **Used by** para seleccionar ese objeto en la escena.
+
+### Cámara y rendimiento
+
+- Selecciona una cámara en la vista del editor para ver su encuadre en una miniatura.
+  Puedes ocultarla desde **View → Camera preview**.
+- Con **Debug → Frustum colors** clasificamos las cajas respecto a la cámara de juego activa.
+  El verde indica que están dentro, el amarillo que cruzan el límite y el rojo que están fuera.
+  La clasificación funciona incluso con el descarte desactivado.
+- En **View → Rendering statistics** se pueden comparar las mallas descartadas y los triángulos
+  de la vista principal al activar y desactivar **Cull from game camera**. Contamos las llamadas
+  de dibujo de mallas y sombras por separado. Excluimos la miniatura, el cielo y la interfaz.
+  Estimamos la memoria de los vértices, índices y texturas con sus niveles de detalle una sola
+  vez por recurso compartido.
+
+### Entorno
+
+En **View → Environment** puedes probar estos ajustes y guardarlos con la escena.
+
+- **Skybox** genera el cielo, el sol, las nubes y las estrellas sin archivos adicionales.
+  Prueba **Clear**, **Cloudy**, **Sunset** y **Night**, o desactívalo para usar un fondo plano.
+- **Advance during Play** hace avanzar la hora y cambia la iluminación y las sombras.
+  Por defecto, cada segundo equivale a media hora y un día completo dura 48 segundos.
+  **Pause** congela la hora y **Stop** recupera los ajustes previos a la simulación.
+- **Fog** permite ajustar el color, la distancia de inicio y la densidad de la niebla.
+
+Al abrir escenas anteriores conservamos el fondo plano y dejamos el ciclo desactivado.
+
 ## Notas técnicas y extras
 
 - En `Library`, los archivos `.model` describen nodos, transformaciones y referencias en XML. Los `.mesh` contienen la cabecera MSH2, vértices e índices. Los `.tex` contienen la cabecera TEX2, dimensiones, parámetros de muestreo y píxeles RGBA. Los UID de los archivos `.meta` mantienen los enlaces al reconstruir la biblioteca.
 - **GameRuntime** ejecuta la escena sin el editor, los FBX ni los decodificadores de imágenes. Lee `Project.scene` si está presente. Si no, abre la calle inicial. Para mover una escena a otra instalación hay que conservar su Library correspondiente.
 - Hemos añadido sombras direccionales con **Debug → Sun shadows**, tinte y un patrón de pavimento para las tres superficies sin textura de la calle. El área de sombras está centrada en la calle. **View → Configuration** permite ajustar fondo, rejilla, alambre, sincronización vertical, límite de FPS y controles de cámara.
-- No hay deshacer general. Los parámetros de importación que permiten conservar las luces mantienen sus nodos y transformaciones. La iluminación del visor utiliza un sol fijo.
+- No hay deshacer general. Los parámetros de importación que permiten conservar las luces mantienen sus nodos y transformaciones. La iluminación directa del visor procede del sol configurable en **Environment**.
 
 ## Compilación desde el repositorio
 
