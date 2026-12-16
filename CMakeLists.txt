@@ -131,6 +131,7 @@ install(FILES config.xml DESTINATION GameEngine)
 install(FILES LICENCE.md DESTINATION .)
 if(BUILD_EDITOR)
     install(FILES README.md DESTINATION .)
+    install(DIRECTORY docs DESTINATION . FILES_MATCHING PATTERN "*.md" PATTERN "*.png")
     install(DIRECTORY Assets DESTINATION GameEngine)
 endif()
 
