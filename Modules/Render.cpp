@@ -108,6 +108,7 @@ uniform vec3 tint;
 uniform vec3 eye;
 uniform vec3 sunDirection;
 uniform vec3 sunlight;
+uniform vec3 moonlight;
 uniform vec3 ambient;
 uniform vec3 fogColor;
 uniform float fogDensity;
@@ -136,7 +137,10 @@ void main() {
         vec2 grout = smoothstep(vec2(0), aa, edge);
         base *= (0.92 + 0.15 * variation) * (0.87 + 0.13 * min(grout.x, grout.y));
     }
-    float light = max(dot(normalize(surface), sunDirection), 0.0);
+    // Iluminamos de noche desde el lado opuesto al sol sin otro mapa de sombras.
+    float facing = dot(normalize(surface), sunDirection);
+    float light = max(facing, 0.0);
+    float moon = max(-facing, 0.0);
     float sun = 1.0;
     if (shadows) {
         vec3 p = (lightMatrix * vec4(world,1)).xyz * 0.5 + 0.5;
@@ -145,7 +149,7 @@ void main() {
             sun = texture(depthMap, p);
         }
     }
-    vec3 lit = base * (ambient + sunlight * light * sun);
+    vec3 lit = base * (ambient + sunlight * light * sun + moonlight * moon);
     float haze = max(distance(eye, world) - fogStart, 0.0) * fogDensity;
     fragmentColor = vec4(mix(fogColor, lit, exp(-haze * haze)), 1.0);
 }
