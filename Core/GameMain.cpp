@@ -14,6 +14,7 @@ public:
         scene.Play();
         return scene.MainCamera() != nullptr;
     }
+
     bool Update(float dt) override {
         auto& engine = Engine::GetInstance();
         int width, height;

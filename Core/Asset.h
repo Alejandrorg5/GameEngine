@@ -33,5 +33,5 @@ inline void WriteVector(pugi::xml_node parent, const char* name, glm::vec3 value
 inline glm::vec3 ReadVector(pugi::xml_node parent, const char* name, glm::vec3 fallback = {}) {
     const auto node = parent.child(name);
     return {node.attribute("x").as_float(fallback.x), node.attribute("y").as_float(fallback.y),
-            node.attribute("z").as_float(fallback.z)};
+        node.attribute("z").as_float(fallback.z)};
 }

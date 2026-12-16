@@ -16,8 +16,10 @@ public:
 
     const std::string& GetName() const { return name; }
     void SetName(std::string value) { name = std::move(value); }
+
     GameObject* GetParent() const { return parent; }
     const auto& GetChildren() const { return children; }
+
     GameObject& AddChild(std::string name);
     GameObject& AdoptChild(std::unique_ptr<GameObject> child);
     bool RemoveChild(GameObject& child);
@@ -30,7 +32,7 @@ public:
     bool SetGlobalMatrix(const glm::mat4& matrix);
     bool GetWorldBounds(glm::vec3& low, glm::vec3& high);
 
-    template<class T, class... Args>
+    template <class T, class... Args>
     T* AddComponent(Args&&... args) {
         static_assert(std::is_base_of_v<Component, T>);
         if (auto* existing = GetComponent<T>()) return existing;
@@ -41,14 +43,14 @@ public:
         return &result;
     }
 
-    template<class T>
+    template <class T>
     T* GetComponent() {
         for (const auto& component : components)
             if (auto* match = dynamic_cast<T*>(component.get())) return match;
         return nullptr;
     }
 
-    template<class T>
+    template <class T>
     bool RemoveComponent() {
         const auto found = std::find_if(components.begin(), components.end(),
             [](const auto& item) { return dynamic_cast<T*>(item.get()) != nullptr; });

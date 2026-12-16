@@ -12,8 +12,8 @@ glm::vec3 Camera::Offset() const {
 }
 
 glm::mat4 Camera::Projection(float aspect) const {
-    return glm::perspective(glm::radians(45.0f), aspect,
-        std::max(0.01f, distance / 10000.0f), std::max(100.0f, distance * 4.0f));
+    return glm::perspective(glm::radians(45.0f), aspect, std::max(0.01f, distance / 10000.0f),
+        std::max(100.0f, distance * 4.0f));
 }
 
 glm::mat4 Camera::GetViewMatrix() {
@@ -28,7 +28,8 @@ void Camera::Focus(GameObject* object, bool frame) {
     position = target + Offset();
     target = (low + high) * 0.5f;
     if (frame) {
-        distance = std::max(1.0f, glm::length(high - low) * 0.5f / sin(glm::radians(22.5f)) * 1.1f);
+        distance =
+            std::max(1.0f, glm::length(high - low) * 0.5f / sin(glm::radians(22.5f)) * 1.1f);
     } else {
         const glm::vec3 delta = position - target;
         distance = std::max(glm::length(delta), 0.1f);
@@ -68,7 +69,9 @@ void Camera::Update(float dt, GameObject* selected, bool mouseAllowed, bool keyb
             if (held(SDL_SCANCODE_S)) motion -= forward;
             if (held(SDL_SCANCODE_D)) motion += right;
             if (held(SDL_SCANCODE_A)) motion -= right;
-            const float speed = moveSpeed * ((held(SDL_SCANCODE_LSHIFT) || held(SDL_SCANCODE_RSHIFT)) ? 2.0f : 1.0f);
+            const float speed =
+                moveSpeed
+                * ((held(SDL_SCANCODE_LSHIFT) || held(SDL_SCANCODE_RSHIFT)) ? 2.0f : 1.0f);
             if (glm::length(motion) > 0.0f) target += glm::normalize(motion) * speed * dt;
         }
     }

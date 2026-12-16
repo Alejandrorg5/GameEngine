@@ -7,17 +7,23 @@
 #include "../Core/Components/CameraComponent.h"
 #include "Log.h"
 
-Scene::Scene() { name = "scene"; }
+Scene::Scene() {
+    name = "scene";
+}
+
 std::string Scene::AssetPath(const std::string& relative) {
     const std::filesystem::path base = std::filesystem::u8path(SDL_GetBasePath());
-    for (const auto& directory : {base, (base / "..").lexically_normal(), std::filesystem::current_path()}) {
+    for (const auto& directory :
+        {base, (base / "..").lexically_normal(), std::filesystem::current_path()}) {
         const auto path = directory / std::filesystem::u8path(relative);
         if (std::filesystem::exists(path)) return path.u8string();
     }
     return (base / std::filesystem::u8path(relative)).u8string();
 }
+
 bool Scene::Awake() {
-    resources = Resources(std::filesystem::u8path(AssetPath("config.xml")).parent_path() / "Library");
+    resources =
+        Resources(std::filesystem::u8path(AssetPath("config.xml")).parent_path() / "Library");
     return true;
 }
 
@@ -25,14 +31,16 @@ bool Scene::Start() {
     root.SetName("Scene");
     pugi::xml_document catalog;
     if (!catalog.load_file((resources.Folder() / "catalog.xml").c_str())) return false;
-    auto street = catalog.child("library").find_child_by_attribute("path", "Street/StreetEnvironment.fbx");
+    auto street = catalog.child("library").find_child_by_attribute(
+        "path", "Street/StreetEnvironment.fbx");
     if (!street || !ImportModel(street.attribute("uid").value())) {
         LOG("Cannot load StreetEnvironment from Library");
         if (!onDrop) return false;
     }
     auto& camera = root.AddChild("Main Camera");
     camera.AddComponent<CameraComponent>()->primary = true;
-    camera.SetGlobalMatrix(glm::inverse(glm::lookAt(glm::vec3(-7, 8, 24), glm::vec3(19, 3, -18), glm::vec3(0,1,0))));
+    camera.SetGlobalMatrix(glm::inverse(
+        glm::lookAt(glm::vec3(-7, 8, 24), glm::vec3(19, 3, -18), glm::vec3(0, 1, 0))));
     selectedObject = nullptr;
     sceneGrid.Init(50, 1.0f);
     return true;
@@ -54,7 +62,8 @@ CameraComponent* Scene::MainCamera() {
             if (!first) first = c;
             if (c->primary) active = c;
         }
-        for (const auto& child : obj.GetChildren()) self(self, *child);
+        for (const auto& child : obj.GetChildren())
+            self(self, *child);
     };
     visit(visit, root);
     return active ? active : first;
@@ -63,60 +72,78 @@ CameraComponent* Scene::MainCamera() {
 void Scene::SetCamera(CameraComponent* camera) {
     const auto visit = [&](auto& self, GameObject& obj) -> void {
         if (auto* c = obj.GetComponent<CameraComponent>()) c->primary = c == camera;
-        for (const auto& child : obj.GetChildren()) self(self, *child);
+        for (const auto& child : obj.GetChildren())
+            self(self, *child);
     };
     visit(visit, root);
 }
 
-void Scene::RenderScene(const glm::mat4& view, const glm::mat4& projection, float aspect, bool game) {
+void Scene::RenderScene(
+    const glm::mat4& view, const glm::mat4& projection, float aspect, bool game) {
     glClearColor(background.r, background.g, background.b, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
     tree.Sync(root);
     auto& renderer = Engine::GetInstance().GetRender();
-    const auto light = glm::ortho(-75.f,75.f,-75.f,75.f,1.f,220.f) *
-        glm::lookAt(glm::vec3(45,85,35), glm::vec3(0), glm::vec3(0,1,0));
-    if (shadows && !wireframe) renderer.Shadows(tree.Visible(light, true), light);
-    else renderer.Shadows({}, light);
-    if (depthTest) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    const auto light = glm::ortho(-75.f, 75.f, -75.f, 75.f, 1.f, 220.f)
+                       * glm::lookAt(glm::vec3(45, 85, 35), glm::vec3(0), glm::vec3(0, 1, 0));
+    if (shadows && !wireframe)
+        renderer.Shadows(tree.Visible(light, true), light);
+    else
+        renderer.Shadows({}, light);
+    if (depthTest)
+        glEnable(GL_DEPTH_TEST);
+    else
+        glDisable(GL_DEPTH_TEST);
     glPolygonMode(GL_FRONT_AND_BACK, wireframe ? GL_LINE : GL_FILL);
     renderer.BeginScene(view, projection);
-    if (!game && showGrid) { renderer.SetObject(glm::mat4(1.0f), 0, true); sceneGrid.Draw(); }
+    if (!game && showGrid) {
+        renderer.SetObject(glm::mat4(1.0f), 0, true);
+        sceneGrid.Draw();
+    }
 
     auto* camera = MainCamera();
     const bool fromCamera = camera && (game || useGameFrustum);
-    const auto clip = fromCamera ? camera->Projection(aspect) * camera->View() : projection * view;
+    const auto clip =
+        fromCamera ? camera->Projection(aspect) * camera->View() : projection * view;
     const auto visible = tree.Visible(clip, fromCamera ? camera->culling : culling);
     drawn = visible.size();
-    for (auto* object : visible) object->GetComponent<MeshComponent>()->Render();
+    for (auto* object : visible)
+        object->GetComponent<MeshComponent>()->Render();
 
     if (!game) {
         std::vector<glm::vec3> lines;
+
         if (showBoxes) {
             tree.Lines(lines, false);
-            renderer.DrawLines(lines, {0.19f,0.93f,0.78f});
+            renderer.DrawLines(lines, {0.19f, 0.93f, 0.78f});
             lines.clear();
         }
+
         if (showTree) {
             tree.Lines(lines, true);
-            renderer.DrawLines(lines, {0.44f,0.58f,1});
+            renderer.DrawLines(lines, {0.44f, 0.58f, 1});
             lines.clear();
         }
+
         if (showFrustum && camera) {
-            Box{{-1,-1,-1},{1,1,1}}.Lines(lines);
+            Box{{-1, -1, -1}, {1, 1, 1}}.Lines(lines);
             const auto inverse = glm::inverse(camera->Projection(aspect) * camera->View());
             for (auto& p : lines) {
-                const auto point = inverse * glm::vec4(p,1);
+                const auto point = inverse * glm::vec4(p, 1);
                 p = glm::vec3(point) / point.w;
             }
-            renderer.DrawLines(lines, {1,0.46f,0.74f});
+            renderer.DrawLines(lines, {1, 0.46f, 0.74f});
             lines.clear();
         }
+
         glDisable(GL_DEPTH_TEST);
-        if (showRay) renderer.DrawLines(lastRay, {1,0.18f,0.24f});
+        if (showRay) renderer.DrawLines(lastRay, {1, 0.18f, 0.24f});
+
         Box bounds;
-        if (selectedObject && selectedObject != &root && selectedObject->GetWorldBounds(bounds.low, bounds.high)) {
+        if (selectedObject && selectedObject != &root
+            && selectedObject->GetWorldBounds(bounds.low, bounds.high)) {
             bounds.Lines(lines);
-            renderer.DrawLines(lines, {1,0.68f,0.12f});
+            renderer.DrawLines(lines, {1, 0.68f, 0.12f});
         }
         if (depthTest) glEnable(GL_DEPTH_TEST);
     }
@@ -149,7 +176,8 @@ bool Scene::ApplyTexture(const std::string& id) {
             material->SetChecker(false);
             applied = true;
         }
-        for (const auto& child : object.GetChildren()) self(self, *child);
+        for (const auto& child : object.GetChildren())
+            self(self, *child);
     };
     visit(visit, *selectedObject);
     if (!applied) selectedObject->AddComponent<TextureComponent>()->texture = texture;
@@ -157,7 +185,7 @@ bool Scene::ApplyTexture(const std::string& id) {
 }
 
 void Scene::CreatePrimitive(Primitive type) {
-    const char* labels[] = {"Cube","Sphere","Pyramid","Cylinder"};
+    const char* labels[] = {"Cube", "Sphere", "Pyramid", "Cylinder"};
     const char* label = labels[static_cast<int>(type)];
     auto& object = root.AddChild(label);
     object.AddComponent<TextureComponent>();
@@ -168,13 +196,17 @@ void Scene::CreatePrimitive(Primitive type) {
 bool Scene::DeleteObject(GameObject* object) {
     if (!object || object == &root || !object->GetParent()) return false;
     for (auto* selected = selectedObject; selected; selected = selected->GetParent()) {
-        if (selected == object) { selectedObject = nullptr; break; }
+        if (selected == object) {
+            selectedObject = nullptr;
+            break;
+        }
     }
     LOG("Deleted scene object: %s", object->GetName().c_str());
     return object->GetParent()->RemoveChild(*object);
 }
 
-GameObject* Scene::Raycast(const glm::vec3& origin, const glm::vec3& direction, float maxDistance) {
+GameObject* Scene::Raycast(
+    const glm::vec3& origin, const glm::vec3& direction, float maxDistance) {
     if (maxDistance <= 0 || glm::length(direction) < 1e-8f) return nullptr;
     const glm::vec3 ray = glm::normalize(direction);
     GameObject* nearest = nullptr;
@@ -187,8 +219,10 @@ GameObject* Scene::Raycast(const glm::vec3& origin, const glm::vec3& direction, 
         const auto& mesh = *object->GetComponent<MeshComponent>()->mesh;
         for (size_t i = 0; i + 2 < mesh.indices.size(); i += 3) {
             const glm::vec3 a(model * glm::vec4(mesh.vertices[mesh.indices[i]].Position, 1));
-            const glm::vec3 b(model * glm::vec4(mesh.vertices[mesh.indices[i + 1]].Position, 1));
-            const glm::vec3 c(model * glm::vec4(mesh.vertices[mesh.indices[i + 2]].Position, 1));
+            const glm::vec3 b(
+                model * glm::vec4(mesh.vertices[mesh.indices[i + 1]].Position, 1));
+            const glm::vec3 c(
+                model * glm::vec4(mesh.vertices[mesh.indices[i + 2]].Position, 1));
             const glm::vec3 edge1 = b - a, edge2 = c - a;
             const glm::vec3 p = glm::cross(ray, edge2);
             const float determinant = glm::dot(edge1, p);
@@ -200,7 +234,10 @@ GameObject* Scene::Raycast(const glm::vec3& origin, const glm::vec3& direction, 
             const float v = glm::dot(ray, q) / determinant;
             if (v < 0 || u + v > 1) continue;
             const float distance = glm::dot(edge2, q) / determinant;
-            if (distance >= 0 && distance < closest) { closest = distance; nearest = object; }
+            if (distance >= 0 && distance < closest) {
+                closest = distance;
+                nearest = object;
+            }
         }
     }
     lastRay = {origin, origin + closest * ray};

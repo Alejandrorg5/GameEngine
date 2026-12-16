@@ -14,6 +14,7 @@ public:
     const Asset* Find(const std::string& id) const;
     std::vector<Asset> assets;
     std::string error;
+
 private:
     std::filesystem::path source, library;
     bool Convert(Asset& asset, const std::string& signature, bool force);

@@ -39,7 +39,8 @@ static void Drop(const fs::path& file) {
     GlobalUnlock(handle);
     auto& engine = Engine::GetInstance();
     const auto props = SDL_GetWindowProperties(engine.GetWindow().Handle());
-    auto hwnd = static_cast<HWND>(SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
+    auto hwnd = static_cast<HWND>(
+        SDL_GetPointerProperty(props, SDL_PROP_WINDOW_WIN32_HWND_POINTER, nullptr));
     Check(hwnd != nullptr, "native window handle");
     SendMessageW(hwnd, WM_DROPFILES, reinterpret_cast<WPARAM>(handle), 0);
     engine.GetInput().PreUpdate();
@@ -49,9 +50,11 @@ static void CheckMaterials(GameObject& node, int& meshCount) {
     if (auto* mesh = node.GetComponent<MeshComponent>(); mesh && mesh->mesh) {
         ++meshCount;
         auto* texture = node.GetComponent<TextureComponent>();
-        Check(texture && texture->Id() && texture->Width() > 0, "diffuse texture on imported mesh");
+        Check(texture && texture->Id() && texture->Width() > 0,
+            "diffuse texture on imported mesh");
     }
-    for (const auto& child : node.GetChildren()) CheckMaterials(*child, meshCount);
+    for (const auto& child : node.GetChildren())
+        CheckMaterials(*child, meshCount);
 }
 
 static void CheckScene(Scene& scene, const fs::path& fixtures) {
@@ -68,52 +71,58 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     auto offset = bytes.find(oldRef);
     Check(offset != std::string::npos, "Baker House diffuse reference");
     while (offset != std::string::npos) {
-        bytes.replace(offset, sizeof(oldRef)-1, movedRef);
-        offset = bytes.find(oldRef, offset + sizeof(movedRef)-1);
+        bytes.replace(offset, sizeof(oldRef) - 1, movedRef);
+        offset = bytes.find(oldRef, offset + sizeof(movedRef) - 1);
     }
     std::ofstream(model, std::ios::binary).write(bytes.data(), bytes.size());
     fs::create_directories(fixtures / "z");
-    fs::copy_file(source / "Baker_house.png", fixtures / "z/house.png", fs::copy_options::skip_existing);
+    fs::copy_file(
+        source / "Baker_house.png", fixtures / "z/house.png", fs::copy_options::skip_existing);
     fs::copy_file(source / "Baker_house.png", texture, fs::copy_options::skip_existing);
 
     const auto before = scene.Root().GetChildren().size();
     Drop(model);
     auto* imported = scene.GetSelection();
-    Check(scene.Root().GetChildren().size() == before + 1 && imported->GetName() == model.stem().u8string(),
-          "FBX dropped from a complex path");
-    Check(!imported->GetComponent<MeshComponent>() && !imported->GetComponent<TextureComponent>(), "group components");
+    Check(scene.Root().GetChildren().size() == before + 1
+              && imported->GetName() == model.stem().u8string(),
+        "FBX dropped from a complex path");
+    Check(
+        !imported->GetComponent<MeshComponent>() && !imported->GetComponent<TextureComponent>(),
+        "group components");
     int meshes = 0;
     CheckMaterials(*imported, meshes);
     Check(meshes > 0, "FBX contains textured meshes");
-    Check(scene.DeleteObject(imported) && scene.GetSelection() == nullptr, "delete selected subtree");
+    Check(scene.DeleteObject(imported) && scene.GetSelection() == nullptr,
+        "delete selected subtree");
 
     scene.CreatePrimitive(Scene::Primitive::Cube);
     auto& cube = *scene.GetSelection();
     const auto& mesh = *cube.GetComponent<MeshComponent>()->mesh;
     Check(mesh.indices.size() == 36, "cube triangle count");
     for (size_t face = 0; face < 36; face += 6) {
-        const auto uv = [&](size_t i) { return mesh.vertices[mesh.indices[face+i]].TexCoords; };
+        const auto uv = [&](size_t i) {
+            return mesh.vertices[mesh.indices[face + i]].TexCoords;
+        };
         Check(uv(0) == uv(3) && uv(2) == uv(4), "shared cube diagonal has consistent UVs");
-        Check(uv(0) != uv(1) && uv(0) != uv(2) && uv(0) != uv(5) &&
-              uv(1) != uv(2) && uv(1) != uv(5) && uv(2) != uv(5), "four distinct UV corners");
+        Check(uv(0) != uv(1) && uv(0) != uv(2) && uv(0) != uv(5) && uv(1) != uv(2)
+                  && uv(1) != uv(5) && uv(2) != uv(5),
+            "four distinct UV corners");
     }
     cube.GetComponent<TransformComponent>()->position.x = 500;
-    Check(scene.Raycast({500,1,-5}, {0,0,1}, 10) == &cube, "exact picking");
+    Check(scene.Raycast({500, 1, -5}, {0, 0, 1}, 10) == &cube, "exact picking");
     Check(scene.candidates == 1, "octree rejects distant objects");
-    Check(scene.Raycast({502,1,-5}, {0,0,1}, 10) == nullptr, "picking misses empty space");
+    Check(scene.Raycast({502, 1, -5}, {0, 0, 1}, 10) == nullptr, "picking misses empty space");
     Check(cube.RemoveComponent<TextureComponent>(), "remove texture");
     Drop(texture);
     auto* material = cube.GetComponent<TextureComponent>();
-    Check(material && material->Id() && material->Width() > 1,
-          "drop adds a texture to a mesh");
+    Check(material && material->Id() && material->Width() > 1, "drop adds a texture to a mesh");
     const auto dds = fixtures / "one pixel - v1.0.DDS";
     // DDS magic, 124-byte header, BGRA masks and one opaque texel.
-    const std::array<std::uint32_t, 33> pixel = {
-        0x20534444,124,0x100f,1,1,4,0,0, 0,0,0,0,0,0,0,0,0,0,0,
-        32,0x41,0,32,0x00ff0000,0x0000ff00,0x000000ff,0xff000000,
-        0x1000,0,0,0,0,0xff336699
-    };
-    std::ofstream(dds, std::ios::binary).write(reinterpret_cast<const char*>(pixel.data()), sizeof(pixel));
+    const std::array<std::uint32_t, 33> pixel = {0x20534444, 124, 0x100f, 1, 1, 4, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0x41, 0, 32, 0x00ff0000, 0x0000ff00, 0x000000ff,
+        0xff000000, 0x1000, 0, 0, 0, 0, 0xff336699};
+    std::ofstream(dds, std::ios::binary)
+        .write(reinterpret_cast<const char*>(pixel.data()), sizeof(pixel));
     Drop(dds);
     Check(material->Width() == 1 && material->Height() == 1, "DDS drop");
     const auto previous = material->Id();
@@ -140,7 +149,8 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     parent.GetComponent<TransformComponent>()->position.x = 35;
     auto& child = root.AddChild("Child");
     Check(child.Reparent(parent) && child.GetGlobalMatrix()[3].x == 0, "keep world transform");
-    Check(!parent.Reparent(child) && !parent.Reparent(parent) && !root.Reparent(child), "reject cycles");
+    Check(!parent.Reparent(child) && !parent.Reparent(parent) && !root.Reparent(child),
+        "reject cycles");
     child.AddComponent<CameraComponent>()->fov = 77;
     scene.Select(&child);
     const auto saved = directory / "test.scene";
@@ -154,27 +164,31 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     scene.Update(250);
     Check(scene.Time() == 0.5f && scene.DeleteObject(&parent), "resume and modify");
     Check(scene.Stop() && scene.Time() == 0, "stop");
-    Check(scene.GetSelection() && scene.GetSelection()->GetParent()->GetName() == "Parent", "restore selection");
+    Check(scene.GetSelection() && scene.GetSelection()->GetParent()->GetName() == "Parent",
+        "restore selection");
     Check(scene.GetSelection()->GetComponent<CameraComponent>()->fov == 77, "restore camera");
     root.ClearChildren();
     scene.Select(nullptr);
     Check(scene.Load(saved) && scene.MainCamera(), "reload from disk");
     std::ofstream(saved) << "<scene version='2'><object name='bad' mesh='missing'/></scene>";
     auto* selected = scene.GetSelection();
-    Check(!scene.Load(saved) && scene.GetSelection() == selected, "invalid scene is transactional");
+    Check(!scene.Load(saved) && scene.GetSelection() == selected,
+        "invalid scene is transactional");
 
     const auto* street = scene.Root().GetChildren().front().get();
     const auto& children = street->GetChildren().front()->GetChildren();
     auto* firstBlock = children.front()->GetComponent<MeshComponent>();
     Check(firstBlock && firstBlock->mesh, "mesh directly editable on building");
     auto* textureA = children.front()->GetComponent<TextureComponent>();
-    Check(textureA && textureA->texture && textureA->texture.use_count() > 1, "shared facade texture");
+    Check(textureA && textureA->texture && textureA->texture.use_count() > 1,
+        "shared facade texture");
 
     scene.CreatePrimitive(Scene::Primitive::Cube);
     auto* first = scene.GetSelection();
     scene.CreatePrimitive(Scene::Primitive::Cube);
     Check(scene.Library().References("Cube") == 2, "shared mesh");
-    Check(scene.DeleteObject(first) && scene.DeleteObject(scene.GetSelection()), "delete meshes");
+    Check(
+        scene.DeleteObject(first) && scene.DeleteObject(scene.GetSelection()), "delete meshes");
     Check(scene.Library().References("Cube") == 0, "release unused mesh");
     const auto file = fs::u8path(Scene::AssetPath("Assets/Models/colormap.png"));
     auto id = importer.Import(file);
@@ -185,7 +199,8 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     Check(importer.Apply(id, options), "apply import settings");
     const auto output = scene.Library().Folder() / (id + ".tex");
     fs::remove(output);
-    Check(importer.Scan() && fs::exists(output) && importer.Find(id)->settings.flipY, "regenerate from meta");
+    Check(importer.Scan() && fs::exists(output) && importer.Find(id)->settings.flipY,
+        "regenerate from meta");
     auto texture = scene.Library().GetTexture(id);
     Check(texture && texture == scene.Library().GetTexture(id), "reuse uploaded texture");
     glBindTexture(GL_TEXTURE_2D, texture->handle);
@@ -194,9 +209,11 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &filter);
     Check(wrap == GL_CLAMP_TO_EDGE && filter == GL_NEAREST, "texture settings on GPU");
     texture.reset();
-    Check(importer.Delete(id) && !fs::exists(output) && fs::exists(file), "delete managed copy only");
+    Check(importer.Delete(id) && !fs::exists(output) && fs::exists(file),
+        "delete managed copy only");
 
-    const auto house = importer.Import(fs::u8path(Scene::AssetPath("Assets/Models/BakerHouse.fbx")));
+    const auto house =
+        importer.Import(fs::u8path(Scene::AssetPath("Assets/Models/BakerHouse.fbx")));
     Check(!house.empty(), "model import");
     ImportSettings settings;
     settings.scale = 0.02f;
@@ -205,11 +222,13 @@ static void CheckEditor(Scene& scene, Importer& importer, const fs::path& direct
     Check(importer.Apply(house, settings) && importer.Scan(true), "model rebuild");
     Check(scene.ImportModel(house), "instantiate from Library");
     auto* transform = scene.GetSelection()->GetComponent<TransformComponent>();
-    Check(transform->scale.x == settings.scale && transform->rotation.x == 90, "scale and axis conversion");
+    Check(transform->scale.x == settings.scale && transform->rotation.x == 90,
+        "scale and axis conversion");
     Check(scene.DeleteObject(scene.GetSelection()), "release model");
     const auto meshId = importer.Find(house)->meshes.front().id;
-    Check(importer.Delete(house) && !fs::exists(scene.Library().Folder() / (house + ".model")) &&
-          !fs::exists(scene.Library().Folder() / (meshId + ".mesh")), "delete model and subresources");
+    Check(importer.Delete(house) && !fs::exists(scene.Library().Folder() / (house + ".model"))
+              && !fs::exists(scene.Library().Folder() / (meshId + ".mesh")),
+        "delete model and subresources");
 }
 
 int main(int argc, char** argv) try {
@@ -217,13 +236,19 @@ int main(int argc, char** argv) try {
     auto& engine = Engine::GetInstance();
     if (!engine.Awake()) return 1;
     auto& scene = engine.GetScene();
-    const auto project = fs::u8path(argv[1]) / ("Sandbox-" + std::to_string(GetCurrentProcessId()));
+    const auto project =
+        fs::u8path(argv[1]) / ("Sandbox-" + std::to_string(GetCurrentProcessId()));
     fs::create_directories(project / "Assets");
     fs::create_directories(project / "Assets/Street");
-    for (const auto& file : fs::directory_iterator(fs::u8path(Scene::AssetPath("Assets/Street"))))
-        fs::copy_file(file, project / "Assets/Street" / file.path().filename(), fs::copy_options::skip_existing);
+    for (const auto& file :
+        fs::directory_iterator(fs::u8path(Scene::AssetPath("Assets/Street"))))
+        fs::copy_file(file, project / "Assets/Street" / file.path().filename(),
+            fs::copy_options::skip_existing);
     Importer importer(project);
-    if (!importer.Scan()) { std::cerr << importer.error; return 1; }
+    if (!importer.Scan()) {
+        std::cerr << importer.error;
+        return 1;
+    }
     scene.Library() = Resources(project / "Library");
     scene.onDrop = [&](const char* path) { importer.Drop(scene, fs::u8path(path)); };
     if (!engine.Start()) return 1;
@@ -237,5 +262,8 @@ int main(int argc, char** argv) try {
     }
     engine.CleanUp();
     return result;
+} catch (const std::exception& e) {
+
+    std::cerr << e.what() << '\n';
+    return 1;
 }
-catch (const std::exception& e) { std::cerr << e.what() << '\n'; return 1; }

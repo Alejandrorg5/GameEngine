@@ -12,7 +12,6 @@ glm::mat4 GameObject::GetGlobalMatrix() {
     return parent ? parent->GetGlobalMatrix() * local : local;
 }
 
-
 GameObject::GameObject(std::string value) : name(std::move(value)) {
     AddComponent<TransformComponent>();
 }
@@ -47,12 +46,17 @@ void GameObject::Update(float deltaTime) {
     }
 }
 
-
 bool GameObject::GetWorldBounds(glm::vec3& low, glm::vec3& high) {
     bool found = false;
     const auto include = [&](const glm::vec3& a, const glm::vec3& b) {
-        if (!found) { low = a; high = b; found = true; }
-        else { low = glm::min(low, a); high = glm::max(high, b); }
+        if (!found) {
+            low = a;
+            high = b;
+            found = true;
+        } else {
+            low = glm::min(low, a);
+            high = glm::max(high, b);
+        }
     };
     if (auto* mesh = GetComponent<MeshComponent>()) {
         glm::vec3 a, b;
@@ -64,7 +68,6 @@ bool GameObject::GetWorldBounds(glm::vec3& low, glm::vec3& high) {
     }
     return found;
 }
-
 
 bool GameObject::SetGlobalMatrix(const glm::mat4& matrix) {
     auto* transform = GetComponent<TransformComponent>();
@@ -81,17 +84,23 @@ bool GameObject::SetGlobalMatrix(const glm::mat4& matrix) {
     if (!glm::decompose(local, scale, rotation, position, skew, perspective)) return false;
     const glm::vec3 angles = glm::degrees(glm::eulerAngles(glm::normalize(rotation)));
     TransformComponent candidate;
-    candidate.position = position; candidate.rotation = angles; candidate.scale = scale;
+    candidate.position = position;
+    candidate.rotation = angles;
+    candidate.scale = scale;
     const auto recomposed = candidate.GetModelMatrix();
     float magnitude = 1.0f, error = 0.0f;
-    for (int column = 0; column < 4; ++column) for (int row = 0; row < 4; ++row) {
-        if (!std::isfinite(recomposed[column][row]) || !std::isfinite(local[column][row])) return false;
-        magnitude = std::max(magnitude, std::abs(local[column][row]));
-        error = std::max(error, std::abs(local[column][row] - recomposed[column][row]));
-    }
+    for (int column = 0; column < 4; ++column)
+        for (int row = 0; row < 4; ++row) {
+            if (!std::isfinite(recomposed[column][row]) || !std::isfinite(local[column][row]))
+                return false;
+            magnitude = std::max(magnitude, std::abs(local[column][row]));
+            error = std::max(error, std::abs(local[column][row] - recomposed[column][row]));
+        }
     // TRS cannot represent shear from rotating below a non-uniformly scaled parent.
     if (error > 1e-4f * magnitude) return false;
-    transform->position = position; transform->rotation = angles; transform->scale = scale;
+    transform->position = position;
+    transform->rotation = angles;
+    transform->scale = scale;
     return true;
 }
 
@@ -108,7 +117,8 @@ bool GameObject::Reparent(GameObject& newParent) {
         return false;
     }
     auto& siblings = previous->children;
-    const auto it = std::find_if(siblings.begin(), siblings.end(), [&](const auto& p) { return p.get() == this; });
+    const auto it = std::find_if(
+        siblings.begin(), siblings.end(), [&](const auto& p) { return p.get() == this; });
     newParent.children.push_back(std::move(*it));
     siblings.erase(it);
     return true;
@@ -118,6 +128,8 @@ void GameObject::Replace(GameObject& other) {
     name = std::move(other.name);
     components = std::move(other.components);
     children = std::move(other.children);
-    for (auto& component : components) component->owner = this;
-    for (auto& child : children) child->parent = this;
+    for (auto& component : components)
+        component->owner = this;
+    for (auto& child : children)
+        child->parent = this;
 }

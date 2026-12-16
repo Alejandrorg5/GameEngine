@@ -6,7 +6,9 @@ if(BUILD_EDITOR)
 endif()
 
 project(GameEngine VERSION 2.0.0 LANGUAGES CXX)
-# Corregimos la doble codificación de MSVC en español para que Ninja detecte cambios en las cabeceras.
+
+# Corregimos la doble codificación de MSVC en español para que Ninja detecte
+# cambios en las cabeceras.
 if(MSVC AND CMAKE_CL_SHOWINCLUDES_PREFIX MATCHES "^Nota: inclusi├│n del archivo:")
     set(CMAKE_CL_SHOWINCLUDES_PREFIX "Nota: inclusión del archivo: ")
 endif()
@@ -55,7 +57,11 @@ target_link_libraries(Bake PRIVATE AssetImport)
 
 # Launching either executable directly from the build directory uses the same project.
 configure_file(config.xml config.xml COPYONLY)
-file(GLOB_RECURSE runtime_assets CONFIGURE_DEPENDS LIST_DIRECTORIES false RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "Assets/*")
+file(GLOB_RECURSE runtime_assets
+    CONFIGURE_DEPENDS
+    LIST_DIRECTORIES false
+    RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+    "Assets/*")
 foreach(asset IN LISTS runtime_assets)
     configure_file("${asset}" "${asset}" COPYONLY)
 endforeach()
@@ -65,15 +71,22 @@ add_custom_target(Library ALL
     WORKING_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}"
     DEPENDS Bake
     VERBATIM)
+
 add_executable(GameRuntime Core/GameMain.cpp)
 target_link_libraries(GameRuntime PRIVATE EngineCore)
 add_dependencies(GameRuntime Library)
 set(distribution_target GameRuntime)
+
 if(BUILD_EDITOR)
     find_package(imgui CONFIG REQUIRED)
     find_package(imguizmo CONFIG REQUIRED)
     add_executable(GameEngine Editor/main.cpp Editor/Editor.cpp Editor/Assets.cpp)
-    target_link_libraries(GameEngine PRIVATE AssetImport imgui::imgui imguizmo::imguizmo DevIL::IL psapi)
+    target_link_libraries(GameEngine PRIVATE
+        AssetImport
+        imgui::imgui
+        imguizmo::imguizmo
+        DevIL::IL
+        psapi)
     add_dependencies(GameEngine Library)
     set(distribution_target GameEngine)
 endif()
@@ -85,7 +98,8 @@ if(ENGINE_CHECKS)
     target_link_libraries(EngineChecks PRIVATE AssetImport)
     add_dependencies(EngineChecks Library)
     add_test(NAME EngineChecks COMMAND EngineChecks "${CMAKE_CURRENT_BINARY_DIR}/Testing")
-    set_tests_properties(EngineChecks PROPERTIES WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+    set_tests_properties(EngineChecks PROPERTIES
+        WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 # Check the configuration of the binaries, even if CPack was invoked with -C Release.
@@ -102,7 +116,8 @@ install(TARGETS ${distribution_target}
     RUNTIME_DEPENDENCIES
         DIRECTORIES "$<TARGET_FILE_DIR:${distribution_target}>"
         PRE_EXCLUDE_REGEXES "api-ms-.*" "ext-ms-.*"
-        POST_EXCLUDE_REGEXES ".*[Ww][Ii][Nn][Dd][Oo][Ww][Ss][/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\].*"
+        POST_EXCLUDE_REGEXES
+            ".*[Ww][Ii][Nn][Dd][Oo][Ww][Ss][/\\\\][Ss][Yy][Ss][Tt][Ee][Mm]32[/\\\\].*"
     RUNTIME DESTINATION GameEngine
     LIBRARY DESTINATION GameEngine)
 install(DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/Library" DESTINATION GameEngine)
@@ -118,7 +133,8 @@ set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION GameEngine)
 set(CMAKE_INSTALL_DEBUG_LIBRARIES OFF)
 include(InstallRequiredSystemLibraries)
 if(MSVC AND NOT CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
-    message(FATAL_ERROR "The redistributable Visual C++ runtime was not found; packaging would be incomplete.")
+    message(FATAL_ERROR
+        "The redistributable Visual C++ runtime was not found; packaging would be incomplete.")
 endif()
 
 # Keep the original third-party license notices alongside the distributed binaries.

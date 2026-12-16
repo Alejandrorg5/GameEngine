@@ -7,11 +7,12 @@ void Box::Lines(std::vector<glm::vec3>& points) const {
     glm::vec3 corners[8];
     for (int i = 0; i < 8; ++i)
         corners[i] = {i & 1 ? high.x : low.x, i & 2 ? high.y : low.y, i & 4 ? high.z : low.z};
-    for (int i = 0; i < 8; ++i) for (int bit : {1,2,4}) {
-        if (i & bit) continue;
-        points.push_back(corners[i]);
-        points.push_back(corners[i | bit]);
-    }
+    for (int i = 0; i < 8; ++i)
+        for (int bit : {1, 2, 4}) {
+            if (i & bit) continue;
+            points.push_back(corners[i]);
+            points.push_back(corners[i | bit]);
+        }
 }
 
 void Octree::Sync(GameObject& root) {
@@ -21,7 +22,8 @@ void Octree::Sync(GameObject& root) {
         Box box;
         auto* mesh = object.GetComponent<MeshComponent>();
         if (mesh && mesh->Bounds(box.low, box.high)) current.push_back({&object, box});
-        for (const auto& child : object.GetChildren()) self(self, *child);
+        for (const auto& child : object.GetChildren())
+            self(self, *child);
     };
     visit(visit, root);
     if (current == entries) return;
@@ -55,33 +57,41 @@ size_t Octree::Split(const Box& box, const std::vector<size_t>& indices, int dep
         int child = 0;
         bool crosses = false;
         for (int k = 0; k < 3; ++k) {
-            if (b.low[k] >= mid[k]) child |= 1 << k;
-            else if (b.high[k] > mid[k]) crosses = true;
+            if (b.low[k] >= mid[k])
+                child |= 1 << k;
+            else if (b.high[k] > mid[k])
+                crosses = true;
         }
         // Dejamos en el padre las cajas que cruzan varias celdas.
-        if (crosses) nodes[index].objects.push_back(i);
-        else groups[child].push_back(i);
+        if (crosses)
+            nodes[index].objects.push_back(i);
+        else
+            groups[child].push_back(i);
     }
     for (int i = 0; i < 8; ++i) {
         if (groups[i].empty()) continue;
         Box child = box;
         for (int k = 0; k < 3; ++k) {
-            if (i & (1 << k)) child.low[k] = mid[k];
-            else child.high[k] = mid[k];
+            if (i & (1 << k))
+                child.low[k] = mid[k];
+            else
+                child.high[k] = mid[k];
         }
-        const auto next = Split(child, groups[i], depth+1);
+        const auto next = Split(child, groups[i], depth + 1);
         nodes[index].children.push_back(next);
     }
     return index;
 }
 
-std::vector<GameObject*> Octree::Query(const std::function<bool(const Box&)>& intersects) const {
+std::vector<GameObject*> Octree::Query(
+    const std::function<bool(const Box&)>& intersects) const {
     std::vector<GameObject*> matches;
     const auto visit = [&](auto& self, const Node& node) -> void {
         if (!intersects(node.bounds)) return;
         for (auto i : node.objects)
             if (intersects(entries[i].box)) matches.push_back(entries[i].object);
-        for (auto child : node.children) self(self, nodes[child]);
+        for (auto child : node.children)
+            self(self, nodes[child]);
     };
     if (!nodes.empty()) visit(visit, nodes.front());
     return matches;
@@ -90,8 +100,8 @@ std::vector<GameObject*> Octree::Query(const std::function<bool(const Box&)>& in
 std::vector<GameObject*> Octree::Visible(const glm::mat4& clip, bool cull) const {
     if (!cull) return Query([](const Box&) { return true; });
     const auto row = glm::transpose(clip);
-    const glm::vec4 planes[] = {row[3]+row[0], row[3]-row[0], row[3]+row[1],
-                                row[3]-row[1], row[3]+row[2], row[3]-row[2]};
+    const glm::vec4 planes[] = {row[3] + row[0], row[3] - row[0], row[3] + row[1],
+        row[3] - row[1], row[3] + row[2], row[3] - row[2]};
     return Query([&](const Box& box) {
         for (const auto& plane : planes) {
             const glm::vec3 n(plane);
@@ -102,7 +112,8 @@ std::vector<GameObject*> Octree::Visible(const glm::mat4& clip, bool cull) const
     });
 }
 
-std::vector<GameObject*> Octree::Candidates(glm::vec3 origin, glm::vec3 ray, float distance) const {
+std::vector<GameObject*> Octree::Candidates(
+    glm::vec3 origin, glm::vec3 ray, float distance) const {
     return Query([&](const Box& box) {
         float start = 0, end = distance;
         for (int k = 0; k < 3; ++k) {
@@ -110,9 +121,10 @@ std::vector<GameObject*> Octree::Candidates(glm::vec3 origin, glm::vec3 ray, flo
                 if (origin[k] < box.low[k] || origin[k] > box.high[k]) return false;
                 continue;
             }
-            const float a = (box.low[k] - origin[k]) / ray[k], b = (box.high[k] - origin[k]) / ray[k];
-            start = std::max(start, std::min(a,b));
-            end = std::min(end, std::max(a,b));
+            const float a = (box.low[k] - origin[k]) / ray[k],
+                        b = (box.high[k] - origin[k]) / ray[k];
+            start = std::max(start, std::min(a, b));
+            end = std::min(end, std::max(a, b));
             if (start > end) return false;
         }
         return true;
@@ -120,6 +132,10 @@ std::vector<GameObject*> Octree::Candidates(glm::vec3 origin, glm::vec3 ray, flo
 }
 
 void Octree::Lines(std::vector<glm::vec3>& points, bool cells) const {
-    if (cells) for (const auto& node : nodes) node.bounds.Lines(points);
-    else for (const auto& entry : entries) entry.box.Lines(points);
+    if (cells)
+        for (const auto& node : nodes)
+            node.bounds.Lines(points);
+    else
+        for (const auto& entry : entries)
+            entry.box.Lines(points);
 }

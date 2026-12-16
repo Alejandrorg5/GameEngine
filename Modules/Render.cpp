@@ -12,18 +12,16 @@
 
 constexpr int shadowSize = 2048;
 
-Render::Render() : Module()
-{
-	name = "render";
-	background.r = 0;
-	background.g = 0;
-	background.b = 0;
-	background.a = 0;
+Render::Render() : Module() {
+    name = "render";
+    background.r = 0;
+    background.g = 0;
+    background.b = 0;
+    background.a = 0;
 }
 
 // Destructor
-Render::~Render()
-{
+Render::~Render() {
 }
 
 // Called before render is available
@@ -64,7 +62,9 @@ out vec3 surface;
 void main() {
     world = (model * vec4(position, 1.0)).xyz;
     gl_Position = projection * view * vec4(world, 1.0);
-    surface = useVertexColor ? vec3(0,1,0) : normalize(transpose(inverse(mat3(model))) * normal);
+    surface = useVertexColor
+        ? vec3(0,1,0)
+        : normalize(transpose(inverse(mat3(model))) * normal);
     texCoord = uv;
     color = useVertexColor ? vertexColor : vec3(1.0);
 }
@@ -132,7 +132,8 @@ void main() {
         GLint length = 0;
         glGetProgramiv(shaderProgram, GL_INFO_LOG_LENGTH, &length);
         std::string message(length > 0 ? length : 1, '\0');
-        glGetProgramInfoLog(shaderProgram, static_cast<GLsizei>(message.size()), nullptr, &message[0]);
+        glGetProgramInfoLog(
+            shaderProgram, static_cast<GLsizei>(message.size()), nullptr, &message[0]);
         LOG("Shader link failed: %s", message.c_str());
         glDeleteProgram(shaderProgram);
         shaderProgram = 0;
@@ -151,13 +152,16 @@ void main() {
     shadowsLocation = glGetUniformLocation(shaderProgram, "shadows");
     glUniform1i(glGetUniformLocation(shaderProgram, "depthMap"), 1);
     glUseProgram(0);
+
     glGenTextures(1, &shadowMap);
     glBindTexture(GL_TEXTURE_2D, shadowMap);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, shadowSize, shadowSize, 0, GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_DEPTH_COMPONENT24, shadowSize, shadowSize, 0,
+        GL_DEPTH_COMPONENT, GL_FLOAT, nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_MODE, GL_COMPARE_REF_TO_TEXTURE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_COMPARE_FUNC, GL_LEQUAL);
+
     glGenFramebuffers(1, &shadowBuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, shadowBuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_TEXTURE_2D, shadowMap, 0);
@@ -174,12 +178,14 @@ void main() {
             pixels[offset + 3] = 255;
         }
     }
+
     glGenTextures(1, &checkerTexture);
     glBindTexture(GL_TEXTURE_2D, checkerTexture);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 64, 64, 0, GL_RGBA, GL_UNSIGNED_BYTE, pixels);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glBindTexture(GL_TEXTURE_2D, 0);
+
     glGenVertexArrays(1, &lineVAO);
     glGenBuffers(1, &lineVBO);
     glBindVertexArray(lineVAO);
@@ -212,6 +218,7 @@ void Render::Shadows(const std::vector<GameObject*>& casters, const glm::mat4& l
         SetObject(object->GetGlobalMatrix(), 0, true);
         object->GetComponent<MeshComponent>()->mesh->Draw();
     }
+
     glBindFramebuffer(GL_FRAMEBUFFER, target);
     glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
     glUniformMatrix4fv(lightLocation, 1, GL_FALSE, glm::value_ptr(light));
@@ -247,233 +254,213 @@ void Render::DrawLines(const std::vector<glm::vec3>& points, const glm::vec3& co
     glVertexAttrib3f(3, color.x, color.y, color.z);
     glBindVertexArray(lineVAO);
     glBindBuffer(GL_ARRAY_BUFFER, lineVBO);
-    glBufferData(GL_ARRAY_BUFFER, points.size() * sizeof(glm::vec3), points.data(), GL_STREAM_DRAW);
+    glBufferData(
+        GL_ARRAY_BUFFER, points.size() * sizeof(glm::vec3), points.data(), GL_STREAM_DRAW);
     glDrawArrays(GL_LINES, 0, static_cast<GLsizei>(points.size()));
     glBindVertexArray(0);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
 // Called before the first frame
-bool Render::Start()
-{
-	LOG("render start");
-	//// back background
-	//if (!SDL_GetRenderViewport(renderer, &viewport))
-	//{
-	//	LOG("SDL_GetRenderViewport failed: %s", SDL_GetError());
-	//}
-	return true;
+bool Render::Start() {
+    LOG("render start");
+    //// back background
+    // if (!SDL_GetRenderViewport(renderer, &viewport))
+    //{
+    //	LOG("SDL_GetRenderViewport failed: %s", SDL_GetError());
+    //}
+    return true;
 }
 
 // Called each loop iteration
-bool Render::PreUpdate()
-{
-	//SDL_RenderClear(renderer);
-	return true;
+bool Render::PreUpdate() {
+    // SDL_RenderClear(renderer);
+    return true;
 }
 
-bool Render::Update(float dt)
-{
-	return true;
+bool Render::Update(float dt) {
+    return true;
 }
 
-bool Render::PostUpdate()
-{
-	//SDL_SetRenderDrawColor(renderer, background.r, background.g, background.g, background.a);
-	//SDL_RenderPresent(renderer);
-	return true;
+bool Render::PostUpdate() {
+    // SDL_SetRenderDrawColor(renderer, background.r, background.g, background.g, background.a);
+    // SDL_RenderPresent(renderer);
+    return true;
 }
 
 // Called before quitting
-bool Render::CleanUp()
-{
-	LOG("Destroying SDL render");
-	glUseProgram(0);
-	if (shaderProgram) glDeleteProgram(shaderProgram);
-	shaderProgram = 0;
+bool Render::CleanUp() {
+    LOG("Destroying SDL render");
+    glUseProgram(0);
+    if (shaderProgram) glDeleteProgram(shaderProgram);
+    shaderProgram = 0;
     if (checkerTexture) glDeleteTextures(1, &checkerTexture);
     if (shadowBuffer) glDeleteFramebuffers(1, &shadowBuffer);
     if (shadowMap) glDeleteTextures(1, &shadowMap);
     if (lineVAO) glDeleteVertexArrays(1, &lineVAO);
     if (lineVBO) glDeleteBuffers(1, &lineVBO);
     checkerTexture = lineVAO = lineVBO = 0;
-	return true;
+    return true;
 }
 
-void Render::SetBackgroundColor(SDL_Color color)
-{
-	background = color;
+void Render::SetBackgroundColor(SDL_Color color) {
+    background = color;
 }
 
-void Render::SetViewPort(const SDL_Rect& rect)
-{
-	SDL_SetRenderViewport(renderer, &rect);
+void Render::SetViewPort(const SDL_Rect& rect) {
+    SDL_SetRenderViewport(renderer, &rect);
 }
 
-void Render::ResetViewPort()
-{
-	SDL_SetRenderViewport(renderer, &viewport);
+void Render::ResetViewPort() {
+    SDL_SetRenderViewport(renderer, &viewport);
 }
 
 // Blit to screen
-bool Render::DrawTexture(SDL_Texture* texture, int x, int y, const SDL_Rect* section, float speed, double angle, int pivotX, int pivotY) const
-{
-	bool ret = true;
-	int scale = Engine::GetInstance().GetWindow().GetScale();
+bool Render::DrawTexture(SDL_Texture* texture, int x, int y, const SDL_Rect* section,
+    float speed, double angle, int pivotX, int pivotY) const {
+    bool ret = true;
+    int scale = Engine::GetInstance().GetWindow().GetScale();
 
-	// SDL3 uses float rects for rendering
-	SDL_FRect rect;
-	rect.x = (float)((int)(camera.x * speed) + x * scale);
-	rect.y = (float)((int)(camera.y * speed) + y * scale);
+    // SDL3 uses float rects for rendering
+    SDL_FRect rect;
+    rect.x = (float)((int)(camera.x * speed) + x * scale);
+    rect.y = (float)((int)(camera.y * speed) + y * scale);
 
-	if (section != NULL)
-	{
-		rect.w = (float)(section->w * scale);
-		rect.h = (float)(section->h * scale);
-	}
-	else
-	{
-		float tw = 0.0f, th = 0.0f;
-		if (!SDL_GetTextureSize(texture, &tw, &th))
-		{
-			LOG("SDL_GetTextureSize failed: %s", SDL_GetError());
-			return false;
-		}
-		rect.w = tw * scale;
-		rect.h = th * scale;
-	}
+    if (section != NULL) {
+        rect.w = (float)(section->w * scale);
+        rect.h = (float)(section->h * scale);
+    } else {
+        float tw = 0.0f, th = 0.0f;
+        if (!SDL_GetTextureSize(texture, &tw, &th)) {
+            LOG("SDL_GetTextureSize failed: %s", SDL_GetError());
+            return false;
+        }
+        rect.w = tw * scale;
+        rect.h = th * scale;
+    }
 
-	const SDL_FRect* src = NULL;
-	SDL_FRect srcRect;
-	if (section != NULL)
-	{
-		srcRect.x = (float)section->x;
-		srcRect.y = (float)section->y;
-		srcRect.w = (float)section->w;
-		srcRect.h = (float)section->h;
-		src = &srcRect;
-	}
+    const SDL_FRect* src = NULL;
+    SDL_FRect srcRect;
+    if (section != NULL) {
+        srcRect.x = (float)section->x;
+        srcRect.y = (float)section->y;
+        srcRect.w = (float)section->w;
+        srcRect.h = (float)section->h;
+        src = &srcRect;
+    }
 
-	SDL_FPoint* p = NULL;
-	SDL_FPoint pivot;
-	if (pivotX != INT_MAX && pivotY != INT_MAX)
-	{
-		pivot.x = (float)pivotX;
-		pivot.y = (float)pivotY;
-		p = &pivot;
-	}
+    SDL_FPoint* p = NULL;
+    SDL_FPoint pivot;
+    if (pivotX != INT_MAX && pivotY != INT_MAX) {
+        pivot.x = (float)pivotX;
+        pivot.y = (float)pivotY;
+        p = &pivot;
+    }
 
-	// SDL3: returns bool; map to int-style check
-	int rc = SDL_RenderTextureRotated(renderer, texture, src, &rect, angle, p, SDL_FLIP_NONE) ? 0 : -1;
-	if (rc != 0)
-	{
-		LOG("Cannot blit to screen. SDL_RenderTextureRotated error: %s", SDL_GetError());
-		ret = false;
-	}
+    // SDL3: returns bool; map to int-style check
+    int rc = SDL_RenderTextureRotated(renderer, texture, src, &rect, angle, p, SDL_FLIP_NONE)
+                 ? 0
+                 : -1;
+    if (rc != 0) {
+        LOG("Cannot blit to screen. SDL_RenderTextureRotated error: %s", SDL_GetError());
+        ret = false;
+    }
 
-	return ret;
+    return ret;
 }
 
-bool Render::DrawRectangle(const SDL_Rect& rect, Uint8 r, Uint8 g, Uint8 b, Uint8 a, bool filled, bool use_camera) const
-{
-	bool ret = true;
-	int scale = Engine::GetInstance().GetWindow().GetScale();
+bool Render::DrawRectangle(const SDL_Rect& rect, Uint8 r, Uint8 g, Uint8 b, Uint8 a,
+    bool filled, bool use_camera) const {
+    bool ret = true;
+    int scale = Engine::GetInstance().GetWindow().GetScale();
 
-	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-	SDL_SetRenderDrawColor(renderer, r, g, b, a);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, r, g, b, a);
 
-	SDL_FRect rec;
-	if (use_camera)
-	{
-		rec.x = (float)((int)(camera.x + rect.x * scale));
-		rec.y = (float)((int)(camera.y + rect.y * scale));
-		rec.w = (float)(rect.w * scale);
-		rec.h = (float)(rect.h * scale);
-	}
-	else
-	{
-		rec.x = (float)(rect.x * scale);
-		rec.y = (float)(rect.y * scale);
-		rec.w = (float)(rect.w * scale);
-		rec.h = (float)(rect.h * scale);
-	}
+    SDL_FRect rec;
+    if (use_camera) {
+        rec.x = (float)((int)(camera.x + rect.x * scale));
+        rec.y = (float)((int)(camera.y + rect.y * scale));
+        rec.w = (float)(rect.w * scale);
+        rec.h = (float)(rect.h * scale);
+    } else {
+        rec.x = (float)(rect.x * scale);
+        rec.y = (float)(rect.y * scale);
+        rec.w = (float)(rect.w * scale);
+        rec.h = (float)(rect.h * scale);
+    }
 
-	int result = (filled ? SDL_RenderFillRect(renderer, &rec) : SDL_RenderRect(renderer, &rec)) ? 0 : -1;
+    int result =
+        (filled ? SDL_RenderFillRect(renderer, &rec) : SDL_RenderRect(renderer, &rec)) ? 0 : -1;
 
-	if (result != 0)
-	{
-		LOG("Cannot draw quad to screen. SDL_RenderFillRect/SDL_RenderRect error: %s", SDL_GetError());
-		ret = false;
-	}
+    if (result != 0) {
+        LOG("Cannot draw quad to screen. SDL_RenderFillRect/SDL_RenderRect error: %s",
+            SDL_GetError());
+        ret = false;
+    }
 
-	return ret;
+    return ret;
 }
 
-bool Render::DrawLine(int x1, int y1, int x2, int y2, Uint8 r, Uint8 g, Uint8 b, Uint8 a, bool use_camera) const
-{
-	bool ret = true;
-	int scale = Engine::GetInstance().GetWindow().GetScale();
+bool Render::DrawLine(
+    int x1, int y1, int x2, int y2, Uint8 r, Uint8 g, Uint8 b, Uint8 a, bool use_camera) const {
+    bool ret = true;
+    int scale = Engine::GetInstance().GetWindow().GetScale();
 
-	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-	SDL_SetRenderDrawColor(renderer, r, g, b, a);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, r, g, b, a);
 
-	float X1, Y1, X2, Y2;
+    float X1, Y1, X2, Y2;
 
-	if (use_camera)
-	{
-		X1 = (float)(camera.x + x1 * scale);
-		Y1 = (float)(camera.y + y1 * scale);
-		X2 = (float)(camera.x + x2 * scale);
-		Y2 = (float)(camera.y + y2 * scale);
-	}
-	else
-	{
-		X1 = (float)(x1 * scale);
-		Y1 = (float)(y1 * scale);
-		X2 = (float)(x2 * scale);
-		Y2 = (float)(y2 * scale);
-	}
+    if (use_camera) {
+        X1 = (float)(camera.x + x1 * scale);
+        Y1 = (float)(camera.y + y1 * scale);
+        X2 = (float)(camera.x + x2 * scale);
+        Y2 = (float)(camera.y + y2 * scale);
+    } else {
+        X1 = (float)(x1 * scale);
+        Y1 = (float)(y1 * scale);
+        X2 = (float)(x2 * scale);
+        Y2 = (float)(y2 * scale);
+    }
 
-	int result = SDL_RenderLine(renderer, X1, Y1, X2, Y2) ? 0 : -1;
+    int result = SDL_RenderLine(renderer, X1, Y1, X2, Y2) ? 0 : -1;
 
-	if (result != 0)
-	{
-		LOG("Cannot draw quad to screen. SDL_RenderLine error: %s", SDL_GetError());
-		ret = false;
-	}
+    if (result != 0) {
+        LOG("Cannot draw quad to screen. SDL_RenderLine error: %s", SDL_GetError());
+        ret = false;
+    }
 
-	return ret;
+    return ret;
 }
 
-bool Render::DrawCircle(int x, int y, int radius, Uint8 r, Uint8 g, Uint8 b, Uint8 a, bool use_camera) const
-{
-	bool ret = true;
-	int scale = Engine::GetInstance().GetWindow().GetScale();
+bool Render::DrawCircle(
+    int x, int y, int radius, Uint8 r, Uint8 g, Uint8 b, Uint8 a, bool use_camera) const {
+    bool ret = true;
+    int scale = Engine::GetInstance().GetWindow().GetScale();
 
-	SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
-	SDL_SetRenderDrawColor(renderer, r, g, b, a);
+    SDL_SetRenderDrawBlendMode(renderer, SDL_BLENDMODE_BLEND);
+    SDL_SetRenderDrawColor(renderer, r, g, b, a);
 
-	int result = -1;
-	SDL_FPoint points[360];
+    int result = -1;
+    SDL_FPoint points[360];
 
-	float factor = (float)M_PI / 180.0f;
+    float factor = (float)M_PI / 180.0f;
 
-	float cx = (float)((use_camera ? camera.x : 0) + x * scale);
-	float cy = (float)((use_camera ? camera.y : 0) + y * scale);
+    float cx = (float)((use_camera ? camera.x : 0) + x * scale);
+    float cy = (float)((use_camera ? camera.y : 0) + y * scale);
 
-	for (int i = 0; i < 360; ++i)
-	{
-		points[i].x = cx + (float)(radius * cos(i * factor));
-		points[i].y = cy + (float)(radius * sin(i * factor));
-	}
+    for (int i = 0; i < 360; ++i) {
+        points[i].x = cx + (float)(radius * cos(i * factor));
+        points[i].y = cy + (float)(radius * sin(i * factor));
+    }
 
-	result = SDL_RenderPoints(renderer, points, 360) ? 0 : -1;
+    result = SDL_RenderPoints(renderer, points, 360) ? 0 : -1;
 
-	if (result != 0)
-	{
-		LOG("Cannot draw quad to screen. SDL_RenderPoints error: %s", SDL_GetError());
-		ret = false;
-	}
+    if (result != 0) {
+        LOG("Cannot draw quad to screen. SDL_RenderPoints error: %s", SDL_GetError());
+        ret = false;
+    }
 
-	return ret;
+    return ret;
 }

@@ -8,12 +8,12 @@
 #include "Window.h"
 #include "Input.h"
 #include "Render.h"
-//#include "Textures.h"
-//#include "Audio.h"
+// #include "Textures.h"
+// #include "Audio.h"
 #include "Scene.h"
-//#include "EntityManager.h"
-//#include "Map.h"
-//#include "Physics.h"
+// #include "EntityManager.h"
+// #include "Map.h"
+// #include "Physics.h"
 #include "Log.h"
 
 // Constructor
@@ -21,7 +21,8 @@ Engine::Engine() {
 
     LOG("Constructor Engine::Engine");
 
-    // L2: TODO 3: Measure the amount of ms that takes to execute the Engine constructor and LOG the result
+    // L2: TODO 3: Measure the amount of ms that takes to execute the Engine constructor and LOG
+    // the result
     Timer timer = Timer();
     startupTime = Timer();
     frameTime = PerfTimer();
@@ -42,7 +43,7 @@ Engine::Engine() {
     AddModule(std::static_pointer_cast<Module>(input));
     AddModule(std::static_pointer_cast<Module>(scene));
 
-    // Render last 
+    // Render last
     AddModule(std::static_pointer_cast<Module>(render));
 
     // L2: TODO 3: Log the result of the timer
@@ -68,13 +69,18 @@ bool Engine::Awake() {
 
     LOG("Engine::Awake");
 
-    //L05 TODO 2: Add the LoadConfig() method here
+    // L05 TODO 2: Add the LoadConfig() method here
     if (!LoadConfig()) return false;
-    // L05: TODO 3: Read the title from the config file and set the variable gameTitle, read targetFrameRate and set the variables
+    // L05: TODO 3: Read the title from the config file and set the variable gameTitle, read
+    // targetFrameRate and set the variables
     gameTitle = configFile.child("config").child("engine").child("title").child_value();
-    targetFrameRate = configFile.child("config").child("engine").child("targetFrameRate").attribute("value").as_int();
+    targetFrameRate = configFile.child("config")
+                          .child("engine")
+                          .child("targetFrameRate")
+                          .attribute("value")
+                          .as_int();
 
-    //Iterates the module list and calls Awake on each module
+    // Iterates the module list and calls Awake on each module
     bool result = true;
     for (const auto& module : moduleList) {
         // L05: TODO 4: Call the LoadParameters function for each module
@@ -100,7 +106,7 @@ bool Engine::Start() {
 
     LOG("Engine::Start");
 
-    //Iterates the module list and calls Start on each module
+    // Iterates the module list and calls Start on each module
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->Start();
@@ -121,17 +127,13 @@ bool Engine::Update() {
     bool ret = true;
     PrepareUpdate();
 
-    if (input->GetWindowEvent(WE_QUIT) == true)
-        ret = false;
+    if (input->GetWindowEvent(WE_QUIT) == true) ret = false;
 
-    if (ret == true)
-        ret = PreUpdate();
+    if (ret == true) ret = PreUpdate();
 
-    if (ret == true)
-        ret = DoUpdate();
+    if (ret == true) ret = DoUpdate();
 
-    if (ret == true)
-        ret = PostUpdate();
+    if (ret == true) ret = PostUpdate();
 
     FinishUpdate();
     return ret;
@@ -145,27 +147,27 @@ bool Engine::CleanUp() {
 
     LOG("Engine::CleanUp");
 
-    //Iterates the module list and calls CleanUp on each module
+    // Iterates the module list and calls CleanUp on each module
     bool result = true;
     for (auto it = moduleList.rbegin(); it != moduleList.rend(); ++it) {
         result = (*it)->CleanUp() && result;
     }
 
     // L2: TODO 3: Log the result of the timer
-    LOG("Engine cleanup: %.2f ms", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - cleanupStart).count());
+    LOG("Engine cleanup: %.2f ms", std::chrono::duration<double, std::milli>(
+                                       std::chrono::steady_clock::now() - cleanupStart)
+                                       .count());
 
     return result;
 }
 
 // ---------------------------------------------
-void Engine::PrepareUpdate()
-{
+void Engine::PrepareUpdate() {
     frameTime.Start();
 }
 
 // ---------------------------------------------
-void Engine::FinishUpdate()
-{
+void Engine::FinishUpdate() {
     // L03: TODO 1: Cap the framerate of the gameloop
     double currentDt = frameTime.ReadMs();
     float maxFrameDuration = targetFrameRate > 0 ? 1000.0f / targetFrameRate : 0.0f;
@@ -200,21 +202,18 @@ void Engine::FinishUpdate()
     // check sprintf formats here https://cplusplus.com/reference/cstdio/printf/
     std::stringstream ss;
     ss << gameTitle << ": Av.FPS: " << std::fixed << std::setprecision(2) << averageFps
-        << " Last sec frames: " << framesPerSecond
-        << " Last dt: " << std::fixed << std::setprecision(3) << dt
-        << " Time since startup: " << secondsSinceStartup
-        << " Frame Count: " << frameCount;
+       << " Last sec frames: " << framesPerSecond << " Last dt: " << std::fixed
+       << std::setprecision(3) << dt << " Time since startup: " << secondsSinceStartup
+       << " Frame Count: " << frameCount;
 
     std::string titleStr = ss.str();
 
     window.get()->SetTitle(titleStr.c_str());
 }
 
-
 // Call modules before each loop iteration
-bool Engine::PreUpdate()
-{
-    //Iterates the module list and calls PreUpdate on each module
+bool Engine::PreUpdate() {
+    // Iterates the module list and calls PreUpdate on each module
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->PreUpdate();
@@ -227,9 +226,8 @@ bool Engine::PreUpdate()
 }
 
 // Call modules on each loop iteration
-bool Engine::DoUpdate()
-{
-    //Iterates the module list and calls Update on each module
+bool Engine::DoUpdate() {
+    // Iterates the module list and calls Update on each module
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->Update(dt);
@@ -242,9 +240,8 @@ bool Engine::DoUpdate()
 }
 
 // Call modules after each loop iteration
-bool Engine::PostUpdate()
-{
-    //Iterates the module list and calls PostUpdate on each module
+bool Engine::PostUpdate() {
+    // Iterates the module list and calls PostUpdate on each module
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->PostUpdate();
@@ -257,8 +254,7 @@ bool Engine::PostUpdate()
 }
 
 // Load config from XML file
-bool Engine::LoadConfig()
-{
+bool Engine::LoadConfig() {
     bool ret = true;
 
     // L05: TODO 2: Load config.xml file using load_file() method from the xml_document class
@@ -266,19 +262,18 @@ bool Engine::LoadConfig()
     // else, log the error
     // check https://pugixml.org/docs/quickstart.html#loading
 
-    pugi::xml_parse_result result = configFile.load_file(std::filesystem::u8path(Scene::AssetPath("config.xml")).c_str());
-    if (result)
-    {
+    pugi::xml_parse_result result =
+        configFile.load_file(std::filesystem::u8path(Scene::AssetPath("config.xml")).c_str());
+    if (result) {
         LOG("config.xml parsed without errors");
-    }
-    else
-    {
+    } else {
         LOG("Error loading config.xml: %s", result.description());
         SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "GameEngine - Missing configuration",
-            "Cannot read config.xml. Extract the complete ZIP before running GameEngine.exe; keep config.xml and Assets next to it.", nullptr);
+            "Cannot read config.xml. Extract the complete ZIP before running GameEngine.exe; "
+            "keep config.xml and Assets next to it.",
+            nullptr);
         ret = false;
     }
 
     return ret;
 }
-

@@ -16,10 +16,12 @@ struct Texture {
 class Resources {
 public:
     explicit Resources(std::filesystem::path folder) : library(std::move(folder)) {}
+
     std::shared_ptr<Mesh> GetMesh(const std::string& id);
     std::shared_ptr<Texture> GetTexture(const std::string& id);
     long References(const std::string& id) const;
     void Reload(const std::string& asset);
+
     const auto& Folder() const { return library; }
 
 private:

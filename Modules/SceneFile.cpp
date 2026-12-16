@@ -14,7 +14,8 @@ void WriteObject(pugi::xml_node parent, GameObject& object, GameObject* selected
         WriteVector(node, "position", t->position);
         WriteVector(node, "rotation", t->rotation);
         WriteVector(node, "scale", t->scale);
-    } else node.append_attribute("transform") = false;
+    } else
+        node.append_attribute("transform") = false;
     if (const auto* m = object.GetComponent<MeshComponent>()) {
         node.append_attribute("mesh") = m->mesh ? m->mesh->id.c_str() : "";
         node.append_attribute("vertices") = m->showVertexNormals;
@@ -35,7 +36,8 @@ void WriteObject(pugi::xml_node parent, GameObject& object, GameObject* selected
         lens.append_attribute("primary") = c->primary;
         lens.append_attribute("culling") = c->culling;
     }
-    for (const auto& child : object.GetChildren()) WriteObject(node, *child, selected);
+    for (const auto& child : object.GetChildren())
+        WriteObject(node, *child, selected);
 }
 
 bool Finite(glm::vec3 v) {
@@ -43,7 +45,8 @@ bool Finite(glm::vec3 v) {
 }
 }
 
-std::unique_ptr<GameObject> Scene::ReadObject(pugi::xml_node node, GameObject*& selection, int depth) {
+std::unique_ptr<GameObject> Scene::ReadObject(
+    pugi::xml_node node, GameObject*& selection, int depth) {
     if (!node.attribute("name") || depth > 256) return {};
     auto object = std::make_unique<GameObject>(node.attribute("name").value());
     if (node.attribute("selected").as_bool()) selection = object.get();
@@ -53,7 +56,8 @@ std::unique_ptr<GameObject> Scene::ReadObject(pugi::xml_node node, GameObject*& 
         t->rotation = ReadVector(node, "rotation");
         t->scale = ReadVector(node, "scale", glm::vec3(1));
         if (!Finite(t->position) || !Finite(t->rotation) || !Finite(t->scale)) return {};
-    } else object->RemoveComponent<TransformComponent>();
+    } else
+        object->RemoveComponent<TransformComponent>();
     if (auto attr = node.attribute("mesh")) {
         auto* m = object->AddComponent<MeshComponent>();
         if (*attr.value()) {
@@ -81,7 +85,7 @@ std::unique_ptr<GameObject> Scene::ReadObject(pugi::xml_node node, GameObject*& 
         c->fov = std::clamp(lens.attribute("fov").as_float(50), 5.f, 160.f);
         c->nearPlane = std::max(0.001f, lens.attribute("near").as_float(0.1f));
         c->farPlane = std::max(c->nearPlane + 0.01f, lens.attribute("far").as_float(500));
-        if (!Finite({c->fov,c->nearPlane,c->farPlane})) return {};
+        if (!Finite({c->fov, c->nearPlane, c->farPlane})) return {};
     }
     for (auto child : node.children("object")) {
         auto item = ReadObject(child, selection, depth + 1);
