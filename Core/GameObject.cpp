@@ -96,7 +96,7 @@ bool GameObject::SetGlobalMatrix(const glm::mat4& matrix) {
             magnitude = std::max(magnitude, std::abs(local[column][row]));
             error = std::max(error, std::abs(local[column][row] - recomposed[column][row]));
         }
-    // TRS cannot represent shear from rotating below a non-uniformly scaled parent.
+    // Rechazamos la cizalla porque no podemos representarla con posición, rotación y escala.
     if (error > 1e-4f * magnitude) return false;
     transform->position = position;
     transform->rotation = angles;

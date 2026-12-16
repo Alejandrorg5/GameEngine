@@ -5,7 +5,7 @@ class PerfTimer
 {
 public:
 
-	// Constructor
+	// Empezamos a medir en cuanto creamos el temporizador.
 	PerfTimer();
 
 	void Start();

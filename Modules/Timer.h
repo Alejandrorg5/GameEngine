@@ -4,7 +4,7 @@ class Timer
 {
 public:
 
-	// Constructor
+	// Iniciamos la cuenta al crear el temporizador.
 	Timer();
 
 	void Start();

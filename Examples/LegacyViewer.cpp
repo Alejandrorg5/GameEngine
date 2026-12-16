@@ -2,12 +2,12 @@
 #include <SDL3/SDL_main.h>
 #include <SDL3/SDL.h>
 
-// GLM
+// Usamos GLM para calcular las matrices de la escena.
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
 
-// ImGui e integraciones provistas por vcpkg
+// Conectamos ImGui con SDL3 y OpenGL mediante las bibliotecas de vcpkg.
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_opengl3.h>
@@ -109,12 +109,12 @@ int main(int argc, char* argv[]) {
     glClearColor(0.1f, 0.25f, 0.5f, 1.0f);
     glEnable(GL_DEPTH_TEST);
 
-    // Vértices del cubo 3D
-    float cubeVertices[] = {// Frontal
+    // Guardamos la posición, el color y las coordenadas de textura de cada vértice.
+    float cubeVertices[] = {  // Empezamos por la cara delantera.
         -0.5f, -0.5f, 0.5f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.5f, -0.5f, 0.5f, 0.0f, 1.0f, 0.0f,
         1.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f, -0.5f, 0.5f, 0.5f, 1.0f,
         1.0f, 0.0f, 0.0f, 1.0f,
-        // Trasera
+        // Completamos el cubo con la cara trasera.
         -0.5f, -0.5f, -0.5f, 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.5f, -0.5f, -0.5f, 0.0f, 1.0f, 1.0f,
         0.0f, 0.0f, 0.5f, 0.5f, -0.5f, 1.0f, 1.0f, 1.0f, 0.0f, 1.0f, -0.5f, 0.5f, -0.5f, 0.5f,
         0.5f, 0.5f, 1.0f, 1.0f};
@@ -155,7 +155,7 @@ int main(int argc, char* argv[]) {
         static float angle = 0.0f;
         angle += glm::radians(50.0f) * deltaTime;
 
-        // Nuevos frames de ImGui
+        // Preparamos el siguiente fotograma de ImGui.
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL3_NewFrame();
         ImGui::NewFrame();
@@ -166,7 +166,7 @@ int main(int argc, char* argv[]) {
         ImGui::Text("FPS: %.1f", 1.0f / deltaTime);
         ImGui::End();
 
-        // Renderizado 3D de la escena
+        // Dibujamos la escena en 3D.
         glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 
         glMatrixMode(GL_PROJECTION);
@@ -202,7 +202,7 @@ int main(int argc, char* argv[]) {
         glDrawElements(
             GL_TRIANGLES, sizeof(cubeIndices) / sizeof(unsigned int), GL_UNSIGNED_INT, NULL);
 
-        // Renderizado de ImGui sobre la escena
+        // Dibujamos la interfaz sobre la escena.
         ImGui::Render();
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
 

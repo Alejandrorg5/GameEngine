@@ -8,51 +8,44 @@
 #include "Window.h"
 #include "Input.h"
 #include "Render.h"
-// #include "Textures.h"
-// #include "Audio.h"
 #include "Scene.h"
-// #include "EntityManager.h"
-// #include "Map.h"
-// #include "Physics.h"
 #include "Log.h"
 
-// Constructor
+// Preparamos los temporizadores y los módulos del motor.
 Engine::Engine() {
 
     LOG("Constructor Engine::Engine");
 
-    // L2: TODO 3: Measure the amount of ms that takes to execute the Engine constructor and LOG
-    // the result
+    // Medimos cuánto tardamos en construir el motor (L2).
     Timer timer = Timer();
     startupTime = Timer();
     frameTime = PerfTimer();
     lastSecFrameTime = PerfTimer();
     frames = 0;
 
-    // L4: TODO 1: Add the EntityManager Module to the Engine
-
-    // Modules
+    // Creamos los módulos que comparten el editor y el juego.
+    // Gestionamos la jerarquía desde Scene, sin un EntityManager aparte (L4).
     window = std::make_shared<Window>();
     input = std::make_shared<Input>();
     render = std::make_shared<Render>();
     scene = std::make_shared<Scene>();
 
-    // Ordered for awake / Start / Update
-    // Reverse order of CleanUp
+    // Inicializamos y actualizamos los módulos en el orden en que los registramos.
+    // Al cerrar, los liberamos en orden inverso para conservar el contexto de OpenGL.
     AddModule(std::static_pointer_cast<Module>(window));
     AddModule(std::static_pointer_cast<Module>(input));
     AddModule(std::static_pointer_cast<Module>(scene));
 
-    // Render last
+    // Registramos el renderizado después de la escena.
     AddModule(std::static_pointer_cast<Module>(render));
 
-    // L2: TODO 3: Log the result of the timer
+    // Anotamos el tiempo de construcción en milisegundos.
     LOG("Timer App Constructor: %f", timer.ReadMSec());
 }
 
-// Static method to get the instance of the Engine class, following the singleton pattern
+// Compartimos una única instancia del motor entre los módulos.
 Engine& Engine::GetInstance() {
-    static Engine instance; // Guaranteed to be destroyed and instantiated on first use
+    static Engine instance;  // La creamos en la primera llamada.
     return instance;
 }
 
@@ -61,18 +54,17 @@ void Engine::AddModule(std::shared_ptr<Module> module) {
     moduleList.push_back(module);
 }
 
-// Called before render is available
+// Leemos la configuración antes de inicializar los módulos.
 bool Engine::Awake() {
 
-    // L2: TODO 3: Measure the amount of ms that takes to execute the Awake and LOG the result
+    // Medimos la duración de la fase de inicialización (L2).
     Timer timer = Timer();
 
     LOG("Engine::Awake");
 
-    // L05 TODO 2: Add the LoadConfig() method here
+    // Cargamos el XML antes de consultar sus valores (L05).
     if (!LoadConfig()) return false;
-    // L05: TODO 3: Read the title from the config file and set the variable gameTitle, read
-    // targetFrameRate and set the variables
+    // Leemos el título de la ventana y el límite de fotogramas por segundo.
     gameTitle = configFile.child("config").child("engine").child("title").child_value();
     targetFrameRate = configFile.child("config")
                           .child("engine")
@@ -80,10 +72,10 @@ bool Engine::Awake() {
                           .attribute("value")
                           .as_int();
 
-    // Iterates the module list and calls Awake on each module
+    // Inicializamos los módulos hasta que terminamos o encontramos un error.
     bool result = true;
     for (const auto& module : moduleList) {
-        // L05: TODO 4: Call the LoadParameters function for each module
+        // Pasamos a cada módulo el nodo del XML que corresponde a su nombre.
         module->LoadParameters(configFile.child("config").child(module.get()->name.c_str()));
         result = module->Awake();
 
@@ -92,21 +84,21 @@ bool Engine::Awake() {
         }
     }
 
-    // L2: TODO 3: Log the result of the timer
+    // Registramos cuánto ha durado la inicialización.
     LOG("Timer App Awake(): %f", timer.ReadMSec());
 
     return result;
 }
 
-// Called before the first frame
+// Arrancamos los módulos antes de dibujar el primer fotograma.
 bool Engine::Start() {
 
-    // L2: TODO 3: Measure the amount of ms that takes to execute the Start() and LOG the result
+    // Medimos la fase de arranque por separado (L2).
     Timer timer = Timer();
 
     LOG("Engine::Start");
 
-    // Iterates the module list and calls Start on each module
+    // Interrumpimos el arranque si falla algún módulo.
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->Start();
@@ -115,13 +107,13 @@ bool Engine::Start() {
         }
     }
 
-    // L2: TODO 3: Log the result of the timer
+    // Registramos cuánto ha durado el arranque.
     LOG("Engine Start: %.2f ms", timer.ReadMSec());
 
     return result;
 }
 
-// Called each loop iteration
+// Procesamos un fotograma y comprobamos si debemos salir.
 bool Engine::Update() {
 
     bool ret = true;
@@ -139,21 +131,21 @@ bool Engine::Update() {
     return ret;
 }
 
-// Called before quitting
+// Liberamos los recursos del motor antes de salir.
 bool Engine::CleanUp() {
 
-    // L2: TODO 3: Measure the amount of ms that takes to execute the Start() and LOG the result
+    // Medimos el tiempo de cierre con un reloj que no depende de SDL.
     const auto cleanupStart = std::chrono::steady_clock::now();
 
     LOG("Engine::CleanUp");
 
-    // Iterates the module list and calls CleanUp on each module
+    // Recorremos los módulos en orden inverso y seguimos aunque falle alguno.
     bool result = true;
     for (auto it = moduleList.rbegin(); it != moduleList.rend(); ++it) {
         result = (*it)->CleanUp() && result;
     }
 
-    // L2: TODO 3: Log the result of the timer
+    // Registramos la duración del cierre en milisegundos.
     LOG("Engine cleanup: %.2f ms", std::chrono::duration<double, std::milli>(
                                        std::chrono::steady_clock::now() - cleanupStart)
                                        .count());
@@ -161,14 +153,14 @@ bool Engine::CleanUp() {
     return result;
 }
 
-// ---------------------------------------------
+// Empezamos a medir el fotograma actual.
 void Engine::PrepareUpdate() {
     frameTime.Start();
 }
 
-// ---------------------------------------------
+// Ajustamos la duración del fotograma y actualizamos las estadísticas.
 void Engine::FinishUpdate() {
-    // L03: TODO 1: Cap the framerate of the gameloop
+    // Esperamos solo el tiempo que falta para respetar el límite de FPS (L03).
     double currentDt = frameTime.ReadMs();
     float maxFrameDuration = targetFrameRate > 0 ? 1000.0f / targetFrameRate : 0.0f;
     if (targetFrameRate > 0 && currentDt < maxFrameDuration) {
@@ -176,21 +168,21 @@ void Engine::FinishUpdate() {
         SDL_DelayPrecise(delay);
     }
 
-    // L2: TODO 4: Calculate:
+    // Actualizamos los contadores después de la espera (L2).
 
-    // Amount of frames since startup
+    // Contamos los fotogramas desde el arranque.
     frameCount++;
 
-    // Amount of time since game start (use a low resolution timer)
+    // Consultamos los segundos que han pasado desde el inicio.
     secondsSinceStartup = startupTime.ReadSec();
 
-    // Amount of ms took the last update (dt)
+    // Incluimos la espera en el tiempo que pasamos a los módulos.
     dt = (float)frameTime.ReadMs();
 
-    // Amount of frames during the last second
+    // Acumulamos los fotogramas del intervalo actual.
     lastSecFrameCount++;
 
-    // Average FPS for the whole game life
+    // Cada segundo hacemos la media entre el recuento actual y la media anterior.
     if (lastSecFrameTime.ReadMs() > 1000) {
         lastSecFrameTime.Start();
         averageFps = (averageFps + lastSecFrameCount) / 2;
@@ -198,8 +190,7 @@ void Engine::FinishUpdate() {
         lastSecFrameCount = 0;
     }
 
-    // Shows the time measurements in the window title
-    // check sprintf formats here https://cplusplus.com/reference/cstdio/printf/
+    // Mostramos el rendimiento en el título de la ventana.
     std::stringstream ss;
     ss << gameTitle << ": Av.FPS: " << std::fixed << std::setprecision(2) << averageFps
        << " Last sec frames: " << framesPerSecond << " Last dt: " << std::fixed
@@ -211,9 +202,9 @@ void Engine::FinishUpdate() {
     window.get()->SetTitle(titleStr.c_str());
 }
 
-// Call modules before each loop iteration
+// Preparamos los módulos antes de actualizar la escena.
 bool Engine::PreUpdate() {
-    // Iterates the module list and calls PreUpdate on each module
+    // Detenemos esta fase si un módulo devuelve false.
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->PreUpdate();
@@ -225,9 +216,9 @@ bool Engine::PreUpdate() {
     return result;
 }
 
-// Call modules on each loop iteration
+// Actualizamos los módulos con el mismo intervalo de tiempo.
 bool Engine::DoUpdate() {
-    // Iterates the module list and calls Update on each module
+    // Respetamos el orden en el que registramos los módulos.
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->Update(dt);
@@ -239,9 +230,9 @@ bool Engine::DoUpdate() {
     return result;
 }
 
-// Call modules after each loop iteration
+// Completamos el fotograma después de actualizar los módulos.
 bool Engine::PostUpdate() {
-    // Iterates the module list and calls PostUpdate on each module
+    // Interrumpimos la última fase si un módulo solicita salir.
     bool result = true;
     for (const auto& module : moduleList) {
         result = module->PostUpdate();
@@ -253,15 +244,12 @@ bool Engine::PostUpdate() {
     return result;
 }
 
-// Load config from XML file
+// Cargamos la configuración del motor desde config.xml.
 bool Engine::LoadConfig() {
     bool ret = true;
 
-    // L05: TODO 2: Load config.xml file using load_file() method from the xml_document class
-    // If the result is ok get the main node of the XML
-    // else, log the error
-    // check https://pugixml.org/docs/quickstart.html#loading
-
+    // Buscamos el archivo a partir de la ubicación del ejecutable (L05).
+    // Si no podemos leerlo, registramos el error y mostramos un aviso.
     pugi::xml_parse_result result =
         configFile.load_file(std::filesystem::u8path(Scene::AssetPath("config.xml")).c_str());
     if (result) {

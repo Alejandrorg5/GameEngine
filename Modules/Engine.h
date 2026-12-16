@@ -7,7 +7,7 @@ class Module;
 #include "PerfTimer.h"
 #include "pugixml.hpp"
 
-// Modules
+// Declaramos los módulos sin incluir aquí todas sus cabeceras.
 class Window;
 class Input;
 class Render;
@@ -17,22 +17,22 @@ class Engine
 {
 public:
 
-	// Public method to get the instance of the Singleton
+	// Accedemos a la instancia compartida del motor.
 	static Engine& GetInstance();
 
-	//	
+	// Registramos cada módulo en el orden en que vamos a ejecutarlo.
 	void AddModule(std::shared_ptr<Module> module);
 
-	// Called before render is available
+	// Cargamos la configuración e inicializamos los módulos.
 	bool Awake();
 
-	// Called before the first frame
+	// Arrancamos los módulos antes del primer fotograma.
 	bool Start();
 
-	// Called each loop iteration
+	// Procesamos un fotograma.
 	bool Update();
 
-	// Called before quitting
+	// Liberamos los recursos antes de salir.
 	bool CleanUp();
 
 	int GetFrameLimit() const { return targetFrameRate; }
@@ -44,30 +44,29 @@ public:
 
 private:
 
-	// Private constructor to prevent instantiation
-	// Constructor
+	// Reservamos la creación del motor para GetInstance().
 	Engine();
 
-	// Delete copy constructor and assignment operator to prevent copying
+	// Evitamos que se copie la instancia del motor.
 	Engine(const Engine&) = delete;
 	Engine& operator=(const Engine&) = delete;
 
-	// Call modules before each loop iteration
+	// Ponemos en marcha el contador del fotograma.
 	void PrepareUpdate();
 
-	// Call modules before each loop iteration
+	// Aplicamos el límite de FPS y actualizamos las estadísticas.
 	void FinishUpdate();
 
-	// Call modules before each loop iteration
+	// Procesamos la entrada antes de actualizar la escena.
 	bool PreUpdate();
 
-	// Call modules on each loop iteration
+	// Actualizamos los módulos con el tiempo del fotograma anterior.
 	bool DoUpdate();
 
-	// Call modules after each loop iteration
+	// Terminamos las tareas pendientes del fotograma.
 	bool PostUpdate();
 
-	// Load config file
+	// Leemos la configuración del motor desde el XML.
 	bool LoadConfig();
 
 	std::list<std::shared_ptr<Module>> moduleList;
@@ -96,13 +95,12 @@ private:
     std::shared_ptr<Render> render;
     std::shared_ptr<Scene> scene;
 
-	// Delta time
+	// Guardamos la duración del último fotograma en milisegundos.
 	float dt = 0.0f;
-	//Frames since startup
+	// Inicializamos este contador a cero. Usamos frameCount para contar los fotogramas.
 	int frames;
 
-	// Calculate timing measures
-	// required variables are provided:
+	// Medimos por separado el tiempo total, cada fotograma y el intervalo de los FPS.
 	Timer startupTime;
 	PerfTimer frameTime;
 	PerfTimer lastSecFrameTime;
@@ -114,12 +112,12 @@ private:
 	float averageFps = 0.0f;
 	int secondsSinceStartup = 0;
 
-	//Maximun frame duration in miliseconds.
+	// Fijamos el límite de FPS. Con cero lo desactivamos.
 	int targetFrameRate = 60;
 
 	std::string gameTitle = "Platformer Game";
 
-	//L05 TODO 2: Declare a xml_document to load the config file
+	// Conservamos el documento XML mientras los módulos usan sus nodos (L05).
 	pugi::xml_document configFile;
 
 };

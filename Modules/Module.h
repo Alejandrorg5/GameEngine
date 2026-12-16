@@ -17,43 +17,43 @@ public:
 		active = true;
 	}
 
-	// Called before render is available
+	// Inicializamos el módulo después de leer sus parámetros.
 	virtual bool Awake()
 	{
 		return true;
 	}
 
-	// Called before the first frame
+	// Preparamos el módulo antes del primer fotograma.
 	virtual bool Start()
 	{
 		return true;
 	}
 
-	// Called each loop iteration
+	// Procesamos las tareas previas a la actualización.
 	virtual bool PreUpdate()
 	{
 		return true;
 	}
 
-	// Called each loop iteration
+	// Actualizamos el módulo con el tiempo transcurrido en milisegundos.
 	virtual bool Update(float dt)
 	{
 		return true;
 	}
 
-	// Called each loop iteration
+	// Completamos las tareas del módulo al final del fotograma.
 	virtual bool PostUpdate()
 	{
 		return true;
 	}
 
-	// Called before quitting
+	// Liberamos los recursos del módulo antes de salir.
 	virtual bool CleanUp()
 	{
 		return true;
 	}
 
-	//L05 TODO 4a: Declare a function to read the XML parameters	
+	// Recibimos la configuración de este módulo desde el XML (L05).
 	virtual bool LoadParameters(pugi::xml_node parameters)
 	{
 		configParameters = parameters;
@@ -65,7 +65,7 @@ public:
 
 	std::string name;
 	bool active;
-	//L05 TODO 4a: Declare a pugi::xml_node to store the module configuration parameters
+	// Guardamos el nodo que consultaremos durante la inicialización.
 	pugi::xml_node configParameters;
 
 };

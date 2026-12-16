@@ -15,12 +15,12 @@ public:
     glm::mat4 GetModelMatrix() const {
         glm::mat4 transform(1.0f);
 
-        // 1. Traslación
+        // Componemos la matriz local con la traslación, la rotación y la escala.
         transform = glm::translate(transform, position);
 
         transform *= glm::mat4_cast(glm::quat(glm::radians(rotation)));
 
-        // 3. Escala
+        // Aplicamos la escala en los ejes locales.
         transform = glm::scale(transform, scale);
 
         return transform;

@@ -7,8 +7,7 @@ endif()
 
 project(GameEngine VERSION 2.0.0 LANGUAGES CXX)
 
-# Corregimos la doble codificación de MSVC en español para que Ninja detecte
-# cambios en las cabeceras.
+# Corregimos la codificación de MSVC para que Ninja detecte los cambios en las cabeceras.
 if(MSVC AND CMAKE_CL_SHOWINCLUDES_PREFIX MATCHES "^Nota: inclusi├│n del archivo:")
     set(CMAKE_CL_SHOWINCLUDES_PREFIX "Nota: inclusión del archivo: ")
 endif()
@@ -55,7 +54,7 @@ target_link_libraries(AssetImport PUBLIC EngineCore assimp::assimp DevIL::IL)
 add_executable(Bake Editor/Bake.cpp)
 target_link_libraries(Bake PRIVATE AssetImport)
 
-# Launching either executable directly from the build directory uses the same project.
+# Copiamos la configuración y los recursos para ejecutar el editor y el juego desde aquí.
 configure_file(config.xml config.xml COPYONLY)
 file(GLOB_RECURSE runtime_assets
     CONFIGURE_DEPENDS
@@ -102,7 +101,7 @@ if(ENGINE_CHECKS)
         WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
-# Check the configuration of the binaries, even if CPack was invoked with -C Release.
+# Comprobamos que hayamos compilado en Release aunque pasemos -C Release a CPack.
 if(CMAKE_CONFIGURATION_TYPES)
     install(CODE [[
         if(NOT CMAKE_INSTALL_CONFIG_NAME STREQUAL "Release")
@@ -128,7 +127,7 @@ if(BUILD_EDITOR)
     install(DIRECTORY Assets DESTINATION GameEngine)
 endif()
 
-# Ship the release Visual C++ runtime locally: no installer or admin access required.
+# Incluimos las DLL de Visual C++ para poder ejecutar el proyecto sin instalar nada más.
 set(CMAKE_INSTALL_SYSTEM_RUNTIME_DESTINATION GameEngine)
 set(CMAKE_INSTALL_DEBUG_LIBRARIES OFF)
 include(InstallRequiredSystemLibraries)
@@ -137,7 +136,7 @@ if(MSVC AND NOT CMAKE_INSTALL_SYSTEM_RUNTIME_LIBS)
         "The redistributable Visual C++ runtime was not found; packaging would be incomplete.")
 endif()
 
-# Keep the original third-party license notices alongside the distributed binaries.
+# Conservamos las licencias originales de las bibliotecas que distribuimos.
 file(GLOB dependency_notices "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/share/*/copyright")
 foreach(notice IN LISTS dependency_notices)
     get_filename_component(package_directory "${notice}" DIRECTORY)

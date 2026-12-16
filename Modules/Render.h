@@ -17,21 +17,21 @@ public:
 
     Render();
 
-    // Destructor
+    // Liberamos los recursos gráficos en CleanUp antes de destruir el módulo.
     virtual ~Render();
 
-    // Called before render is available
+    // Preparamos los sombreadores y los búferes de OpenGL.
     bool Awake();
 
-    // Called before the first frame
+    // Completamos el arranque antes del primer fotograma.
     bool Start();
 
-    // Called each loop iteration
+    // Participamos en las tres fases de cada fotograma.
     bool PreUpdate();
     bool Update(float dt);
     bool PostUpdate();
 
-    // Called before quitting
+    // Liberamos los recursos mientras el contexto de OpenGL sigue activo.
     bool CleanUp();
     void BeginScene(const glm::mat4& view, const glm::mat4& projection);
     void SetObject(const glm::mat4& model, GLuint texture, bool vertexColor = false);
@@ -44,7 +44,7 @@ public:
     void SetViewPort(const SDL_Rect& rect);
     void ResetViewPort();
 
-    // Drawing
+    // Dibujamos texturas y figuras en dos dimensiones con SDL.
     bool DrawTexture(SDL_Texture* texture, int x, int y, const SDL_Rect* section = NULL,
         float speed = 1.0f, double angle = 0, int pivotX = INT_MAX, int pivotY = INT_MAX) const;
     bool DrawRectangle(const SDL_Rect& rect, Uint8 r, Uint8 g, Uint8 b, Uint8 a = 255,
@@ -54,7 +54,7 @@ public:
     bool DrawCircle(int x1, int y1, int redius, Uint8 r, Uint8 g, Uint8 b, Uint8 a = 255,
         bool useCamera = true) const;
 
-    // Set background color
+    // Guardamos el color de fondo.
     void SetBackgroundColor(SDL_Color color);
 
 public:

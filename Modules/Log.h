@@ -12,4 +12,4 @@ void ClearLogMessages();
 
 void Log(const char file[], int line, const char* format, ...);
 
-#endif  // __LOG_H__
+#endif  // Cerramos la guarda de inclusión de __LOG_H__.

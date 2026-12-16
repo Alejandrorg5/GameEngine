@@ -9,22 +9,22 @@ public:
 
 	Window();
 
-	// Destructor
+	// Liberamos la ventana y el contexto en CleanUp.
 	virtual ~Window();
 
-	// Called before render is available
+	// Iniciamos SDL y creamos la ventana de OpenGL.
 	bool Awake();
 
-	// Called before quitting
+	// Cerramos la ventana y los subsistemas de SDL.
 	bool CleanUp();
 
-	// Changae title
+	// Cambiamos el título de la ventana.
 	void SetTitle(const char* title);
 
-	// Retrive window size
+	// Consultamos el ancho y el alto que guardamos al crear la ventana.
 	void GetWindowSize(int& width, int& height) const;
 
-	// Retrieve window scale
+	// Obtenemos la escala que usamos para ajustar las coordenadas del ratón.
 	int GetScale() const;
 	
 
@@ -32,7 +32,7 @@ public:
     SDL_GLContext Context() const { return context; }
 
 private:
-	// The window we'll be rendering to
+	// Conservamos la ventana en la que dibujamos la escena.
 	SDL_Window* window;
 	SDL_GLContext context = nullptr;
 

@@ -1,13 +1,9 @@
-// ----------------------------------------------------
-// Timer with milisecons precision
-// ----------------------------------------------------
+// Medimos el tiempo transcurrido a partir del reloj de SDL.
 
 #include "Timer.h"
 #include <SDL3\SDL_timer.h>
 
-// L2: TODO 1: Fill Start(), Read(), ReadSec() methods
-// they are simple, one line each!
-
+// Guardamos el instante inicial para consultar la duración en segundos o milisegundos (L2).
 Timer::Timer()
 {
 	Start();

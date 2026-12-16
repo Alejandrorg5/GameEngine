@@ -1,12 +1,8 @@
-// ----------------------------------------------------
-// Fast timer with microsecond precision
-// ----------------------------------------------------
+// Medimos intervalos cortos con el contador de alta resolución de SDL.
 
 #include "PerfTimer.h"
 
-// L2: TODO 2: Fill Constructor, Start(),ReadMs() and ReadTicks() methods
-// they are simple, one line each!
-
+// Usamos la frecuencia del contador para convertir los ciclos en milisegundos (L2).
 PerfTimer::PerfTimer()
 {
 	Start();

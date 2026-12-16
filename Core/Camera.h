@@ -25,7 +25,7 @@ public:
         bool mouseAllowed = true,
         bool keyboardAllowed = true);
 
-    /* Getters y Setters */
+    /* Consultamos y ajustamos los controles de la cámara. */
 
     float* GetDistance() { return &distance; }
     float* GetYaw() { return &yaw; }

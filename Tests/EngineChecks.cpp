@@ -26,7 +26,7 @@ static void Check(bool ok, const char* message) {
     if (!ok) throw std::runtime_error(message);
 }
 
-// Exercise the native Unicode drop message, SDL's translation, and the input pump.
+// Simulamos el arrastre de un archivo con una ruta Unicode desde Windows hasta SDL.
 static void Drop(const fs::path& file) {
     const std::wstring path = fs::absolute(file).wstring();
     const size_t bytes = (path.size() + 2) * sizeof(wchar_t);
@@ -62,8 +62,8 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     fs::create_directories(fixtures);
     const auto model = fixtures / L"Casa - v1.2.FBX";
     const auto texture = fixtures / L"pared - versi\u00f3n.2.PNG";
-    // Same byte count keeps FBX binary offsets intact. Only the last directory
-    // of the exporter's original texture path survives the move to this fixture.
+    // Mantenemos el mismo número de bytes para conservar las posiciones dentro del FBX.
+    // De la ruta original solo conservamos la última carpeta para probar la búsqueda local.
     constexpr char oldRef[] = "Baker_house.png", movedRef[] = "x/y/z/house.png";
     static_assert(sizeof(oldRef) == sizeof(movedRef));
     std::ifstream input(source / "BakerHouse.fbx", std::ios::binary);
@@ -117,7 +117,7 @@ static void CheckScene(Scene& scene, const fs::path& fixtures) {
     auto* material = cube.GetComponent<TextureComponent>();
     Check(material && material->Id() && material->Width() > 1, "drop adds a texture to a mesh");
     const auto dds = fixtures / "one pixel - v1.0.DDS";
-    // DDS magic, 124-byte header, BGRA masks and one opaque texel.
+    // Creamos un DDS de un píxel opaco con una cabecera de 124 bytes y máscaras BGRA.
     const std::array<std::uint32_t, 33> pixel = {0x20534444, 124, 0x100f, 1, 1, 4, 0, 0, 0, 0,
         0, 0, 0, 0, 0, 0, 0, 0, 0, 32, 0x41, 0, 32, 0x00ff0000, 0x0000ff00, 0x000000ff,
         0xff000000, 0x1000, 0, 0, 0, 0, 0xff336699};

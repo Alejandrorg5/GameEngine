@@ -274,7 +274,7 @@ void Editor::Inspector(Scene& scene) {
         }
     }
     if (selectedObject != nullptr) {
-        // Mostrar y editar el nombre del GameObject
+        // Editamos el nombre del objeto seleccionado.
         char nameBuffer[128];
         strncpy_s(nameBuffer, sizeof(nameBuffer), selectedObject->GetName().c_str(), _TRUNCATE);
         if (ImGui::InputText("Name", nameBuffer, sizeof(nameBuffer))) {
@@ -320,7 +320,7 @@ void Editor::Inspector(Scene& scene) {
             ImGui::EndPopup();
         }
 
-        // Transform
+        // Ajustamos la posición, la rotación y la escala respecto al padre.
         if (selectedObject->GetComponent<TransformComponent>() != nullptr) {
             if (ImGui::CollapsingHeader("Transform", ImGuiTreeNodeFlags_DefaultOpen)) {
                 ImGui::DragFloat3("Position",
@@ -706,8 +706,7 @@ void Editor::Draw(Scene& scene, float dt) {
                         deleteRequest = scene.GetSelection();
                 }
 
-                // A gizmo drag owns the mouse until release; camera shortcuts remain
-                // independent.
+                // Bloqueamos los controles de la cámara mientras arrastramos el manipulador.
                 const bool usingGizmo = ImGuizmo::IsUsing();
                 if (!gameView)
                     camera.Update(

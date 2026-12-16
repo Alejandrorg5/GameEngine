@@ -1,4 +1,4 @@
-<!-- Config file for the engine -->
+<!-- Configuramos el motor, el renderizado y la ventana. -->
 <config>
   <engine>
     <title>GameEngine 2.0</title>

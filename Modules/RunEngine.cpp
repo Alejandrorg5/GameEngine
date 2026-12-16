@@ -7,7 +7,7 @@ int RunEngine() {
 
 	LOG("Engine starting ...");
 
-	//Initializes the engine state
+	// Empezamos en la fase de creación del motor.
 	Engine::EngineState state = Engine::EngineState::CREATE;
 	int result = EXIT_FAILURE;
 
@@ -15,14 +15,14 @@ int RunEngine() {
 	{
 		switch (state)
 		{
-			// Allocate the engine --------------------------------------------
+		// Pasamos de la creación del motor a la inicialización de sus módulos.
 		case Engine::EngineState::CREATE:
 			LOG("CREATION PHASE ===============================");
 			state = Engine::EngineState::AWAKE;
 
 			break;
 
-			// Awake all modules -----------------------------------------------
+		// Inicializamos los módulos y comprobamos si podemos continuar.
 		case Engine::EngineState::AWAKE:
 			LOG("AWAKE PHASE ===============================");
 			if (Engine::GetInstance().Awake() == true)
@@ -35,7 +35,7 @@ int RunEngine() {
 
 			break;
 
-			// Call all modules before first frame  ----------------------------
+		// Arrancamos los módulos antes del primer fotograma.
 		case Engine::EngineState::START:
 			LOG("START PHASE ===============================");
 			if (Engine::GetInstance().Start() == true)
@@ -50,13 +50,13 @@ int RunEngine() {
 			}
 			break;
 
-			// Loop all modules until we are asked to leave ---------------------
+		// Actualizamos el motor hasta que recibimos la orden de salir.
 		case Engine::EngineState::LOOP:
 			if (Engine::GetInstance().Update() == false)
 				state = Engine::EngineState::CLEAN;
 			break;
 
-			// Cleanup allocated memory -----------------------------------------
+		// Liberamos los recursos y comprobamos que el cierre haya terminado bien.
 		case Engine::EngineState::CLEAN:
 			LOG("CLEANUP PHASE ===============================");
 			if (Engine::GetInstance().CleanUp() == true)
@@ -69,7 +69,7 @@ int RunEngine() {
 
 			break;
 
-			// Exit with errors and shame ---------------------------------------
+		// Registramos el fallo y devolvemos un código de error.
 		case Engine::EngineState::FAIL:
 			LOG("Exiting with errors");
 			result = EXIT_FAILURE;

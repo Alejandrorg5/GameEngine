@@ -9,11 +9,11 @@ Window::Window() : Module() {
     name = "window";
 }
 
-// Destructor
+// Destruimos la ventana en CleanUp antes de cerrar SDL.
 Window::~Window() {
 }
 
-// Called before render is available
+// Creamos la ventana y el contexto de OpenGL.
 bool Window::Awake() {
     LOG("Init SDL window & surface");
     bool ret = true;
@@ -30,8 +30,7 @@ bool Window::Awake() {
         SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
         SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
 
-        // Create window
-        // L05 TODO 6: Get the values from the config file
+        // Leemos del XML las opciones de la ventana (L05).
         Uint32 flags = 0;
         bool fullscreen = configParameters.child("fullscreen").attribute("value").as_bool();
         bool borderless = configParameters.child("borderless").attribute("value").as_bool();
@@ -39,7 +38,7 @@ bool Window::Awake() {
         bool fullscreen_window =
             configParameters.child("fullscreen_window").attribute("value").as_bool();
 
-        // TODO Get the values from the config file
+        // Ajustamos la resolución al espacio disponible en la pantalla.
         width = configParameters.child("resolution").attribute("width").as_int(1280);
         height = configParameters.child("resolution").attribute("height").as_int(720);
         scale = configParameters.child("resolution").attribute("scale").as_int(1);
@@ -87,7 +86,8 @@ bool Window::Awake() {
             LOG("OpenGL: %s; GPU: %s", glGetString(GL_VERSION), glGetString(GL_RENDERER));
 
             if (fullscreen_window == true) {
-                SDL_SetWindowFullscreenMode(window, nullptr); // use desktop resolution
+                // Usamos la resolución del escritorio.
+                SDL_SetWindowFullscreenMode(window, nullptr);
                 SDL_SetWindowFullscreen(window, true);
             }
             SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
@@ -98,7 +98,7 @@ bool Window::Awake() {
     return ret;
 }
 
-// Called before quitting
+// Destruimos el contexto de OpenGL antes de cerrar la ventana.
 bool Window::CleanUp() {
     LOG("Destroying SDL window and quitting all SDL systems");
 
@@ -111,12 +111,12 @@ bool Window::CleanUp() {
         window = nullptr;
     }
 
-    // Quit SDL subsystems
+    // Cerramos SDL una vez liberada la ventana.
     SDL_Quit();
     return true;
 }
 
-// Set new window title
+// Actualizamos el título de la ventana.
 void Window::SetTitle(const char* new_title) {
     SDL_SetWindowTitle(window, new_title);
 }

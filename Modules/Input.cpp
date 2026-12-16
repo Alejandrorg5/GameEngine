@@ -16,12 +16,12 @@ Input::Input() : Module() {
     mouseMotionX = mouseMotionY = mouseX = mouseY = 0;
 }
 
-// Destructor
+// Liberamos la memoria que reservamos para el teclado.
 Input::~Input() {
     delete[] keyboard;
 }
 
-// Called before render is available
+// Iniciamos el sistema de eventos de SDL.
 bool Input::Awake() {
     LOG("Init SDL input event system");
     bool ret = true;
@@ -34,13 +34,13 @@ bool Input::Awake() {
     return ret;
 }
 
-// Called before the first frame
+// Desactivamos la entrada de texto al arrancar la ventana.
 bool Input::Start() {
     SDL_StopTextInput(Engine::GetInstance().GetWindow().Handle());
     return true;
 }
 
-// Called each loop iteration
+// Leemos el teclado y procesamos los eventos antes de actualizar la escena.
 bool Input::PreUpdate() {
     static SDL_Event event;
 
@@ -132,7 +132,7 @@ bool Input::PreUpdate() {
     return true;
 }
 
-// Called before quitting
+// Cerramos el sistema de eventos antes de destruir la ventana.
 bool Input::CleanUp() {
     LOG("Quitting SDL event subsystem");
     SDL_QuitSubSystem(SDL_INIT_EVENTS);

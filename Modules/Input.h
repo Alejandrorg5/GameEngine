@@ -32,22 +32,22 @@ public:
     using EventHandler = void (*)(const SDL_Event&);
     void SetEventHandler(EventHandler handler) { eventHandler = handler; }
 
-	// Destructor
+	// Liberamos los estados del teclado al destruir el módulo.
 	virtual ~Input();
 
-	// Called before render is available
+	// Inicializamos los eventos de SDL.
 	bool Awake();
 
-	// Called before the first frame
+	// Preparamos la entrada de la ventana antes del primer fotograma.
 	bool Start();
 
-	// Called each loop iteration
+	// Actualizamos el estado de los dispositivos al inicio de cada fotograma.
 	bool PreUpdate();
 
-	// Called before quitting
+	// Cerramos el sistema de eventos.
 	bool CleanUp();
 
-	// Check key states (includes mouse and joy buttons)
+	// Consultamos el estado del teclado y los botones del ratón.
 	KeyState GetKey(int id) const
 	{
 		return keyboard[id];
@@ -60,10 +60,10 @@ public:
 
 	int GetMouseWheel() const { return mouseWheel; }
 
-	// Check if a certain window event happened
+	// Comprobamos si hemos recibido el evento de ventana indicado.
 	bool GetWindowEvent(EventWindow ev);
 
-	// Get mouse / axis position
+	// Consultamos la posición del ratón y cuánto se ha desplazado.
 	void GetMousePosition(int& x, int& y);
 	void GetMouseMotion(int& x, int& y);
 

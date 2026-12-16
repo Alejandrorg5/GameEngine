@@ -20,11 +20,11 @@ Render::Render() : Module() {
     background.a = 0;
 }
 
-// Destructor
+// Liberamos los recursos de OpenGL en CleanUp, mientras tenemos el contexto activo.
 Render::~Render() {
 }
 
-// Called before render is available
+// Compilamos los sombreadores y preparamos los recursos de OpenGL.
 namespace {
 GLuint CompileShader(GLenum type, const char* source) {
     const GLuint shader = glCreateShader(type);
@@ -261,20 +261,14 @@ void Render::DrawLines(const std::vector<glm::vec3>& points, const glm::vec3& co
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 }
 
-// Called before the first frame
+// Completamos el arranque del módulo antes del primer fotograma.
 bool Render::Start() {
     LOG("render start");
-    //// back background
-    // if (!SDL_GetRenderViewport(renderer, &viewport))
-    //{
-    //	LOG("SDL_GetRenderViewport failed: %s", SDL_GetError());
-    //}
     return true;
 }
 
-// Called each loop iteration
+// Limpiamos los búferes en Scene::RenderScene al activar cada vista.
 bool Render::PreUpdate() {
-    // SDL_RenderClear(renderer);
     return true;
 }
 
@@ -283,12 +277,11 @@ bool Render::Update(float dt) {
 }
 
 bool Render::PostUpdate() {
-    // SDL_SetRenderDrawColor(renderer, background.r, background.g, background.g, background.a);
-    // SDL_RenderPresent(renderer);
+    // Intercambiamos los búferes desde el editor o el juego al terminar de dibujar.
     return true;
 }
 
-// Called before quitting
+// Liberamos los recursos gráficos antes de destruir el contexto de OpenGL.
 bool Render::CleanUp() {
     LOG("Destroying SDL render");
     glUseProgram(0);
@@ -315,13 +308,13 @@ void Render::ResetViewPort() {
     SDL_SetRenderViewport(renderer, &viewport);
 }
 
-// Blit to screen
+// Dibujamos la textura completa o solo la región seleccionada.
 bool Render::DrawTexture(SDL_Texture* texture, int x, int y, const SDL_Rect* section,
     float speed, double angle, int pivotX, int pivotY) const {
     bool ret = true;
     int scale = Engine::GetInstance().GetWindow().GetScale();
 
-    // SDL3 uses float rects for rendering
+    // Calculamos el rectángulo de destino con las coordenadas decimales que usa SDL3.
     SDL_FRect rect;
     rect.x = (float)((int)(camera.x * speed) + x * scale);
     rect.y = (float)((int)(camera.y * speed) + y * scale);
@@ -357,7 +350,7 @@ bool Render::DrawTexture(SDL_Texture* texture, int x, int y, const SDL_Rect* sec
         p = &pivot;
     }
 
-    // SDL3: returns bool; map to int-style check
+    // Convertimos el resultado de SDL3 en 0 si todo va bien o en -1 si falla.
     int rc = SDL_RenderTextureRotated(renderer, texture, src, &rect, angle, p, SDL_FLIP_NONE)
                  ? 0
                  : -1;
